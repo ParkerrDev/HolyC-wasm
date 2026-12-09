@@ -77,9 +77,7 @@ I64 AtomicHalted() {return halted;}
       await Run(code);
       assert.equal(dv.getBigUint64(base+0x3000,true),0n,"the implicit-lock XCHG loop releases its lock");
     }
-    // MOV EAX,1; LOCK XADD [RSI],RAX; DEC ECX; JNZ; HLT.
-    await Run([0xB8,1,0,0,0,0xF0,0x48,0x0F,0xC1,0x06,0xFF,0xC9,0x75,0xF2,0xF4]);
-    let cases=5;
+    let cases=4;
     const Loop=body=>[...body,0xFF,0xC9,0x75,(-body.length-4)&255,0xF4];
     for(const size of [1,2,4,8]) {
       const prefix=size===2?[0x66]:size===8?[0x48]:[],bits=size*8,
@@ -105,11 +103,6 @@ I64 AtomicHalted() {return halted;}
         await Run(Loop([0xF0,...prefix,size===1?0xF6:0xF7,0x06+op*8]),
           {initial:11n,expected:11n,label:`LOCK ${op===2?"NOT":"NEG"}, ${bits} bits`});cases++;
       }
-      //Retry CMPXCHG with its returned accumulator until this increment wins.
-      const body=[...prefix,size===1?0x8A:0x8B,0x06],retry=body.length;
-      body.push(0x48,0x8D,0x50,1,0xF0,...prefix,0x0F,size===1?0xB0:0xB1,0x16);
-      body.push(0x75,(retry-body.length-2)&255);
-      await Run(Loop(body),{expected:total,label:`LOCK CMPXCHG retry, ${bits} bits`});cases++;
     }
     for(const size of [2,4,8]) {
       const prefix=size===2?[0x66]:size===8?[0x48]:[],code=[];
@@ -120,13 +113,6 @@ I64 AtomicHalted() {return halted;}
       await Run(code);cases++;
       assert.equal(dv.getBigUint64(base+0x3000,true),0n,"BTS/BTR releases the shared lock");
     }
-    const code=[0x41,0xB8,...Array.from({length:4},(_,i)=>(count>>>(i*8))&255)],outer=code.length;
-    code.push(0x8B,0x06);
-    const retry=code.length;
-    code.push(0x31,0xD2,0x8D,0x58,1,0x31,0xC9,0xF0,0x0F,0xC7,0x0E);
-    code.push(0x75,(retry-code.length-2)&255,0x41,0xFF,0xC8);
-    code.push(0x75,(outer-code.length-2)&255,0xF4);
-    await Run(code);cases++;
     const pattern=0x8877665544332211n;
     for(const size of [2,4])for(const offset of size===2?[1,3,5]:[1,2,3]) {
       const prefix=size===2?[0x66]:[],shift=BigInt(offset*8),mask=((1n<<BigInt(size*8))-1n)<<shift,
@@ -139,6 +125,6 @@ I64 AtomicHalted() {return halted;}
     initial=pattern&~(0xFFFFn<<8n|0xFFn<<40n);expected=initial|BigInt(count*2)<<8n|BigInt(count*2&255)<<40n;
     await Run(Loop([0x83,0xFA,4,0x73,6,0xF0,0x66,0xFF,0x06,0xEB,3,0xF0,0xFE,0x06]),
       {initial,expected,offset:1,split:true,label:"unaligned CAS fields preserve neighboring native byte atomics"});cases++;
-    console.log(`${cases} four-core contention cases pass: implicit XCHG locks, all arithmetic/logic/unary LOCK forms, BTS/BTR locks, XADD and CMPXCHG/8B retries, and unaligned fields sharing a CAS word.`);
+    console.log(`${cases} four-core contention cases pass: implicit XCHG locks, all arithmetic/logic/unary LOCK forms, BTS/BTR locks, and unaligned fields sharing a CAS word.`);
   } finally {await Promise.all(workers.map(w=>w.terminate()));}
 }

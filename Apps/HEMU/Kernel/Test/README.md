@@ -181,14 +181,14 @@ instruction totals cover the battery and exclude HLT time budgets. Use
 to refresh this evidence after interpreter changes. This is a bounded native
 source test, not proof of complete x86 coverage or a native TempleOS host app.
 
-`Atomic.test.mjs` runs 71 contending guest programs on four emulator workers:
-implicit-lock XCHG protects an ordinary counter, LOCK arithmetic and unary
-operations modify shared operands, and CMPXCHG/8B retries retain each increment.
+`Atomic.test.mjs` runs 65 contending guest programs on four emulator workers:
+implicit-lock XCHG protects an ordinary counter, and LOCK arithmetic and unary
+operations modify shared operands.
 Unaligned fields sharing a 64-bit CAS word preserve each other and adjacent native byte atomics.
-Every supported width is exercised. `AtomicFlags.test.mjs` compares 42,930
-locked, ordinary, immediate and compiled memory-RMW cases with 6,768 actual
-x86-64 instruction results; 8,982 comparisons execute compiled blocks. It
-includes 10,152 contained unaligned placements, all architecturally defined
+Every supported width is exercised. `AtomicFlags.test.mjs` compares 37,098
+locked, ordinary, immediate and compiled memory-RMW cases with actual x86-64
+instruction results; 8,982 comparisons execute compiled blocks. It
+includes 8,208 contained unaligned placements, all architecturally defined
 flags and register writeback. The stored source/output hashes and CPU/compiler metadata bind the hardware evidence;
 `node holyc-wasm/Apps/HEMU/Kernel/Test/AtomicFlags.test.mjs --record` regenerates it on x86-64.
 
@@ -202,13 +202,14 @@ XCHG end a JIT block so the interpreter owns their atomic operation.
 
 `AtomSplit.HC` records 516 original TempleOS cases at offsets 7/15/31/63,
 covering arithmetic, logic, unary operations, implicit-lock XCHG, XADD and
-CMPXCHG/8B across eight-byte and cache-line boundaries. The separate physical
+CMPXCHG/8B across eight-byte and cache-line boundaries (HEMU checks all but
+XADD and CMPXCHG, which V5.03 never emits and HEMU stops on as #UD). The separate physical
 probe matches all 387 within-line cases, including flags, registers and adjacent
-bytes. `AtomSplit.test.mjs` makes 6,192 single-core and 2,064 coordinated SMP
+bytes. `AtomSplit.test.mjs` makes 5,184 single-core and 1,728 coordinated SMP
 comparisons across private/shared WASM memory, direct/aliased RAM and
 interpreted/JIT prefixes. It requires
 no host callback or IRQ delivery during an instruction, checks the valid RAM-end
-boundary, and verifies 4,128 uncoordinated multi-core attempts retain faults without writes.
+boundary, and verifies 3,456 uncoordinated multi-core attempts retain faults without writes.
 Re-record with `HOLYC_QEMU_ORACLE=.../tests/oracle/Qemu.mjs node
 Kernel/Test/AtomSplit.test.mjs --record`.
 
@@ -222,29 +223,15 @@ contract](https://cdrdv2-public.intel.com/835754/253668-sdm-vol-3a.pdf).
 
 `Bit.test.mjs` compares 2,112 bit-string operations (264 compiled) with exact
 x86 opcodes: signed register offsets and width-masked encoded immediates,
-including neighboring bytes and defined CF/ZF. `CmpXchg8b.test.mjs` compares
-384 memory/register/flag cases, covering success/failure, high register halves,
-aligned LOCK and ordinary unaligned operands. Both use `OpcodeOracle.mjs` to
+including neighboring bytes and defined CF/ZF. It uses `OpcodeOracle.mjs` to
 record source-hashed native fixtures with CPU/compiler metadata; add `--record`
 on x86-64 to regenerate them. Reserved forms must
 retain faults without writing operands.
 
-`CmpWrite.test.mjs` catches failed unlocked CMPXCHG/CMPXCHG8B operations that
-omit their mandatory memory write cycle. It compares 72 physical and original
-V5.03 register/RAM results through 384 HEMU executions, observes real write
-calls, and checks 32 ICR command/latch side effects. The old engine fails the
-actual emulated IPI-mailbox check before any test-only write observation.
-An unconditional register write is also rejected: failed CMPXCHG32 preserves
-the destination's upper half on real hardware.
-
-Independent evidence includes 40 read-only-page write faults and a native
-QEMU/KVM APIC self-IPI probe. The latter sends one interrupt, then a failed
-CMPXCHG32 writes the old command back and sends a second interrupt; its saved
-IDT entry is restored afterward. This is separate from HEMU's simpler saved-
-guest ICR model, whose readback, widths and self-delivery are not claimed as a
-complete hardware APIC implementation. Guest page protection and architectural
-#PF delivery remain open. Set `HOLYC_QEMU_ORACLE` and pass `--record` to refresh
-the native and physical source-bound references.
+XADD, CMPXCHG, CMPXCHG8B, CMPXCHG16B, SHLD and SHRD are gone: no V5.03
+program, desktop session or catalog game ran one (the 2026-12-09 opcode
+census), and V5.03's compiler never emits them. They stop the machine with a
+logged bad opcode, which `AtomicFlags.test.mjs` checks.
 
 `MmioAlias.test.mjs` stores VGA pixels at page offsets 0x300 and 0x310 through
 the low, uncached and 2^40 aliases, as TempleOS draws through its uncached
@@ -253,20 +240,6 @@ IPI. The LAPIC ICR, LAPIC version and HPET counter still decode on their own
 pages. The old decode, which matched only the page offset, sent IPIs whose
 vector was pixel data; an exception vector crashed an AP and left the BSP in
 single-user mode, so a game froze while the window manager kept drawing.
-
-`CmpXchg16b.test.mjs` compares 768 original V5.03 results with a separate
-physical oracle, then makes 15,360 interpreter/JIT-fallback comparisons across
-private/shared RAM, aliases and coordinated core configurations. It checks
-both mismatching halves, full registers and defined flags, adjacent bytes,
-the complete aligned RAM-end span, and 3,072 uncoordinated LOCK refusals.
-Test-only write observation verifies both halves' write cycles even after a
-failed comparison. A separate 204-case physical fault record establishes
-misalignment #GP, register-form #UD and read-only-page #PF, including mismatches.
-The emulator retains stopped diagnostics for invalid operands; these are not
-claims of implemented architectural exception delivery or guest page protection.
-No host callback or interrupt occurs inside the single-core RAM instruction.
-Locked SMP pairs use the existing bus protocol; unlocked pairs make no atomic
-promise. CX16 remains unadvertised while these architectural limits remain.
 
 `MulDiv.HC` owns full products, signed/unsigned double-width dividends, byte
 AX/AH:AL results and quotient bounds. `MulDiv.test.mjs` compares 102,432 register

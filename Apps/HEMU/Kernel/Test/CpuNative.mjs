@@ -10,7 +10,7 @@ const tri=readFileSync(new URL("../../../../Adam/Gr/GrTri.HC",import.meta.url),"
   adapter=readFileSync(new URL("./CpuNativeHost.HC",import.meta.url),"latin1"),
   expand=source=>source.replace(/#include "([^"]+)"/g,(_,name)=>
     name==="Host"?adapter+tri+rand+span:expand(hemuFile(name))),
-  source=expand(hemuFile("Test.HC"))+muldivSource()+atomSource()+stackSource()+cpuIdSource()+cmp16Source()+cmpWriteSource(),
+  source=expand(hemuFile("Test.HC"))+muldivSource()+atomSource()+stackSource()+cpuIdSource(),
   hash=createHash("sha256").update(Buffer.from(source,"latin1")).digest("hex"),
   file=new URL("./CpuNative.json",import.meta.url);
 if(process.argv.includes("--record")) {
@@ -20,19 +20,19 @@ if(process.argv.includes("--record")) {
     result=await QemuRun([Buffer.from(source,"latin1")],{timeout:180}),row=result.results[0];
   console.log("Native interpreter:",result.evidence);
   assert.equal(row.except,"");assert.doesNotMatch(row.out,/WARNING|ERROR|FAIL/);
-  assert.match(row.out,/hemu: 43 passed, 0 failed .*badop=0/);
+  assert.match(row.out,/hemu: 38 passed, 0 failed .*badop=0/);
   writeFileSync(file,JSON.stringify({backend:result.backend,sourceHash:hash,out:row.out},null,2)+"\n");
 }
 const expected=JSON.parse(readFileSync(file,"utf8"));
 assert.equal(hash,expected.sourceHash,"rerun original V5.03 after changing the interpreter or its native fixture");
-const compiled=compileHemu({filename:"Test.HC",extraSource:muldivSource()+atomSource()+stackSource()+cpuIdSource()+cmp16Source()+cmpWriteSource()});assert.deepEqual(compiled.warnings,[]);
+const compiled=compileHemu({filename:"Test.HC",extraSource:muldivSource()+atomSource()+stackSource()+cpuIdSource()});assert.deepEqual(compiled.warnings,[]);
 let output="";
 const host=createHemuHost({onText:text=>output+=text}),
   {instance}=await WebAssembly.instantiate(compiled.bytes,{env:host.env});
 host.attach(instance);instance.exports.__rt_init();instance.exports.__main();
 assert.equal(output,expected.out);
 const total=Number(expected.out.match(/total guest instr=(\d+)/)[1]);
-console.log(`Full interpreter source compiles natively: 43 battery checks, multiply/divide, stack, split-field atomic, CPUID, 128-bit CAS and write-cycle vectors, and ${total.toLocaleString()} executed battery instructions agree in original V5.03 and WASM; zero badops.`);
+console.log(`Full interpreter source compiles natively: 38 battery checks, multiply/divide, stack, split-field atomic and CPUID vectors, and ${total.toLocaleString()} executed battery instructions agree in original V5.03 and WASM; zero badops.`);
 
 function muldivSource() {
   const rows=readFileSync(new URL("./MulDivOracle.txt",import.meta.url),"utf8").trim().split("\n"),
@@ -69,13 +69,11 @@ function atomSource() {
   let checks=0;
   for(const [index,row]of rows.entries()) {
     const fields=row.split(" "),[size,op,offset,seed]=fields.slice(0,4).map(Number);
-    if(!(offset===7&&seed===1||offset===63&&seed===2))continue;
+    if(op>11 || !(offset===7&&seed===1||offset===63&&seed===2))continue;
     const mask=(1n<<BigInt(size*8))-1n,sign=1n<<BigInt(size*8-1),
-      value=seed===1?sign-1n:mask,arg=op===14?0xD123456700000000n|(value>>32n):seed===1?1n:0x12345678n&mask,
-      bits=seed===1?~value:value,acc=op===14?0xA123456700000000n|(bits&0xFFFFFFFFn):bits,
-      body=op<7?[op*8+1,0x17]:op<=10?[op<=8?0xFF:0xF7,7+(op-7)*8]:
-        op===11?[0x87,0x17]:[0x0F,op===12?0xC1:op===13?0xB1:0xC7,op===14?0x0F:0x17],
-      code=[...(op===11?[]:[0xF0]),...(size===2?[0x66]:size===8&&op!==14?[0x48]:[]),...body],
+      value=seed===1?sign-1n:mask,arg=seed===1?1n:0x12345678n&mask,acc=seed===1?~value:value,
+      body=op<7?[op*8+1,0x17]:op<=10?[op<=8?0xFF:0xF7,7+(op-7)*8]:[0x87,0x17],
+      code=[...(op===11?[]:[0xF0]),...(size===2?[0x66]:size===8?[0x48]:[]),...body],
       encoded=code.reduce((n,byte,i)=>n|BigInt(byte)<<BigInt(i*8),0n),bytes=Buffer.from(fields[9],"hex"),addr=0x3000+offset;
     statements.push("  MemSet(mem+0x2FC0,0xA5,320);",
       `  for (i=0;i<128;i++) mem[0x3000+i]=i*29+${seed*137};`,
@@ -145,68 +143,5 @@ ${lines.join("\n")}
   "cpuid native: %d passed, %d failed\\n",g_pass-before,g_fail;
 }
 CpuIdNativeCheck;
-`;
-}
-
-function cmp16Source() {
-  const rows=readFileSync(new URL("./CmpXchg16bOracle.txt",import.meta.url),"utf8").trim().split("\n"),lines=[];
-  let count=0;
-  rows.forEach((row,index)=>{
-    if(index%31&&index%384>=6)return;
-    const [locked,...words]=row.split(" "),v=words.map(n=>"0x"+n),code=locked==="1"?"0x0FC70F48F0":"0x0FC70F48";
-    lines.push(`  reg[0]=${v[2]};reg[2]=${v[3]};reg[3]=${v[4]};reg[1]=${v[5]};`,
-      `  reg[7]=0x3000;rfl=${v[6]};rip=4096;halted=0;`,
-      `  WrMem(0x3000,8,${v[0]});WrMem(0x3008,8,${v[1]});`,
-      `  WrMem(4096,8,${code});Step;`,
-      `  Check("cmp16 ${index} low",RdMem(0x3000,8),${v[7]});`,
-      `  Check("cmp16 ${index} high",RdMem(0x3008,8),${v[8]});`);
-    [0,2,3,1].forEach((reg,i)=>lines.push(`  Check("cmp16 ${index} R${reg}",reg[${reg}],${v[9+i]});`));
-    lines.push(`  Check("cmp16 ${index} flags",rfl&0xED5,${v[13]});`,
-      `  Check("cmp16 ${index} fault",halted,0);`);
-    count+=8;
-  });
-  return `
-U0 Cmp16NativeCheck()
-{//Physical aligned pair vectors in the original HolyC interpreter.
-  I64 before=g_pass;
-  g_ncore=1;
-${lines.join("\n")}
-  Check("cmp16 native count",g_pass-before,${count});
-  "cmp16 native: %d passed, %d failed\\n",g_pass-before,g_fail;
-}
-Cmp16NativeCheck;
-`;
-}
-
-function cmpWriteSource() {
-  const rows=readFileSync(new URL("./CmpWriteOracle.txt",import.meta.url),"utf8").trim().split("\n"),lines=[];
-  rows.forEach((row,index)=>{
-    const words=row.split(" "),[kind,size]=words.slice(0,2).map(Number),v=words.slice(5).map(n=>"0x"+n),
-      bytes=[...(size===2?[0x66]:size===8&&kind<2?[0x48]:[]),0x0F,kind===2?0xC7:size===1?0xB0:0xB1,kind===1?0xCA:0x0F],
-      code=bytes.reduce((word,byte,i)=>word|BigInt(byte)<<BigInt(i*8),0n);
-    lines.push(`  reg[0]=${v[1]};reg[2]=${v[2]};reg[3]=${v[3]};reg[1]=${v[4]};`,
-      `  reg[7]=0x3000;rfl=${v[5]};rip=4096;halted=0;`,
-      `  WrMem(0x3000,8,${v[0]});WrMem(4096,8,0x${code.toString(16).toUpperCase()});Step;`,
-      `  Check("cmpwrite ${index} mem",RdMem(0x3000,8),${v[6]});`);
-    [0,2,3,1].forEach((reg,i)=>lines.push(`  Check("cmpwrite ${index} R${reg}",reg[${reg}],${v[7+i]});`));
-    lines.push(`  Check("cmpwrite ${index} flags",rfl&0xED5,${v[11]});`,
-      `  Check("cmpwrite ${index} fault",halted,0);`);
-  });
-  for(const code of ["0x0FB10F","0x0FC70F"])lines.push(
-    "  reg[0]=1;reg[2]=0;reg[3]=3;reg[1]=4;reg[7]=0xFEE00300;",
-    "  g_ncore=4;g_icr_high[0]=1<<24;g_ipi_pending[1]=0;",
-    `  rip=4096;halted=0;rfl=0xAD7;WrMem(4096,8,${code});Step;`,
-    '  Check("cmpwrite IPI",g_ipi_pending[1],0x100);',
-    '  Check("cmpwrite IPI fault",halted,0);');
-  return `
-U0 CmpWriteNativeCheck()
-{//Native register results and the emulator's actual device write endpoint.
-  I64 before=g_pass;
-  g_ncore=1;
-${lines.join("\n")}
-  Check("cmpwrite native count",g_pass-before,${rows.length*7+4});
-  "cmpwrite native: %d passed, %d failed\\n",g_pass-before,g_fail;
-}
-CmpWriteNativeCheck;
 `;
 }

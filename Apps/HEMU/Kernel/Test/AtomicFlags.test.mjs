@@ -28,12 +28,12 @@ host.attach(instance);ex.__rt_init();ex.InitMem(65536n);
 const base=Number(ex.RamBase()),mem=new Uint8Array(ex.memory.buffer),Probe=n=>BigInt.asUintN(64,ex.AtomProbe(BigInt(n)));
 jit.jitState(Probe(6),Probe(7),Probe(8),base,ex.memory,ex.RdMem,ex.WrMem);
 let checks=0,compiledCount=0,unaligned=0;
-for(const row of cases) {
+//XADD and CMPXCHG (ops 12 and 13) are #UD in HEMU: V5.03 never emits them.
+for(const row of cases.filter(row=>Number(row.split(" ")[1])<12)) {
   const [size,op,...words]=row.split(" "),s=Number(size),o=Number(op),
     [value,arg,acc,flags,...expected]=words.map(w=>BigInt("0x"+w)),prefix=s===2?[0x66]:s===8?[0x48]:[],
     body=o<7?[o*8+(s===1?0:1),0x13]:
-      o<=10?[o<=8?(s===1?0xFE:0xFF):(s===1?0xF6:0xF7),0x03+(o-7)*8]:
-      o===11?[s===1?0x86:0x87,0x13]:[0x0F,(o===12?0xC0:0xB0)+(s===1?0:1),0x13],
+      o<=10?[o<=8?(s===1?0xFE:0xFF):(s===1?0xF6:0xF7),0x03+(o-7)*8]:[s===1?0x86:0x87,0x13],
     variants=[{locked:true},{locked:false},{locked:false,jit:true}];
   if(o<7 && (s<8 || BigInt.asIntN(32,arg)===BigInt.asIntN(64,arg))) {
     const length=s===1?1:s===2?2:4,imm=Array.from({length},(_,i)=>Number(arg>>BigInt(i*8)&255n)),
@@ -84,7 +84,10 @@ const bad=[
   [0xF0,0x48,0x0F,0xBA,0x23,1],
   [0xF0,0x48,0x0F,0xB1,0xD0],
   [0xF0,0x48,0x0F,0xC1,0xD0],
-  [0xF0,0x48,0x87,0xD0]
+  [0xF0,0x48,0x87,0xD0],
+  //Forms V5.03 never emits stay loud: XADD, CMPXCHG, CMPXCHG8B/16B, SHLD, SHRD.
+  [0x48,0x0F,0xC1,0x13],[0x48,0x0F,0xB1,0x13],[0x0F,0xC7,0x0B],[0x48,0x0F,0xC7,0x0B],
+  [0x0F,0xA4,0xD0,1],[0x0F,0xAD,0xD0]
 ];
 for(const code of bad) {
   ex.AtomBegin(0x1234n,0x5678n,0x9ABCn,0xAD7n,0x3000n);

@@ -13,11 +13,9 @@ try {
   assert.deepEqual(ready,{cmd:"busReady",version:1,ready:true});
   if(!h.msgs.some(m=>m.cmd==="smpReady"))await h.Wait(m=>m.cmd==="smpReady",10000);
   if(!h.msgs.some(m=>m.cmd==="diskInfo"&&m.ok))await h.Wait(m=>m.cmd==="diskInfo"&&m.ok,30000);
-  for(const name of ["BusGuest","Cmp16Guest"]) {
-    const result=await Request(h,{cmd:"osExec",id:name,target:"adam",
-      src:readFileSync(new URL(`./${name}.HC`,import.meta.url),"latin1")},m=>m.cmd==="fileResult"&&m.id===name);
-    assert.equal(result.ok,true,result.msg);
-  }
+  const result=await Request(h,{cmd:"osExec",id:"BusGuest",target:"adam",
+    src:readFileSync(new URL("./BusGuest.HC",import.meta.url),"latin1")},m=>m.cmd==="fileResult"&&m.id==="BusGuest");
+  assert.equal(result.ok,true,result.msg);
   assert.ok(!h.apMsgs.some(m=>m.cmd==="error"));
   await Request(h,{cmd:"pause",value:true},m=>m.cmd==="paused"&&m.value);
   const saved=await Request(h,{cmd:"exportSnapshot"},m=>m.cmd==="exportResult",60000);
@@ -29,8 +27,8 @@ try {
   await h.Wait(m=>m.cmd==="restored",30000);
   assert.ok(h.msgs.some(m=>m.cmd==="guestReady"&&m.restored&&m.diskReady&&!m.diskPending));
   await Request(h,{cmd:"pause",value:false},m=>m.cmd==="paused"&&!m.value);
-  const resumed=await Request(h,{cmd:"osExec",id:"restored-cas",target:"adam",src:"Cmp16Guest;"},
-    m=>m.cmd==="fileResult"&&m.id==="restored-cas");
+  const resumed=await Request(h,{cmd:"osExec",id:"restored-inc",target:"adam",src:"BusGuest;"},
+    m=>m.cmd==="fileResult"&&m.id==="restored-inc");
   assert.equal(resumed.ok,true,resumed.msg);
   assert.ok(!h.apMsgs.some(m=>m.cmd==="error"));
   await h.Stop();h=null;
@@ -54,5 +52,5 @@ try {
       assert.equal(new Int32Array(ctrl).some(v=>v!==0),false);
     } finally {await worker.terminate();}
   }
-  console.log("Four real TempleOS tasks complete 1,024 split LOCK INC operations and 1,024 128-bit CAS increments, repeated after full restore; the version-2 save refuses an uncoordinated controller, BSP and AP before memory/control mutation.");
+  console.log("Four real TempleOS tasks complete 1,024 split LOCK INC operations, repeated after full restore; the version-2 save refuses an uncoordinated controller, BSP and AP before memory/control mutation.");
 } finally {await h?.Stop();}

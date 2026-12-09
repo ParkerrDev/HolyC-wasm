@@ -58,25 +58,18 @@ or cause torn values. Worker termination while owning/upgrading and a thrown
 exclusive callback fail-stop without stealing ownership. Late continuations
 are refused during serialization and work again after thaw.
 
-`BusHemu.test.mjs` pauses actual AtomPart after reading a cross-word operand,
+`BusHemu.test.mjs` pauses actual RmRmw after reading a cross-word operand,
 using a test-only inserted import absent from production. Against LOCK INC
 from 1, an interpreter MOV, compiled MOV and real guestexec wr64 all wait until
 the instruction retires, then write 10. Disabling their guard makes each
 negative control lose its write, producing 2; no legal ordering of those two
 instructions produces 2. Four real worker instances share the same WASM
-memory. `AtomSplit.test.mjs` also compares 2,064 coordinated SMP executions
+memory. `AtomSplit.test.mjs` also compares 1,728 coordinated SMP executions
 against original V5.03/physical x86 vectors while preserving uncoordinated
 refusal, neighboring bytes, defined flags and interrupt deferral.
 
-The same real-worker gate pauses LOCK CMPXCHG16B after its low-half write.
-Interpreter, compiled and guestexec peer stores all wait until the high half
-and CPU state have retired, then leave 10,20. Each unguarded negative control
-instead leaves 10,6, which no legal ordering of the locked exchange and those
-two peer stores permits. This verifies exclusive ownership for aligned pairs;
-the unaligned-field predicate alone would not protect them.
-
 `WorkerBus.test.mjs` runs four real TempleOS tasks with 1,024 split LOCK INC
-operations and 1,024 complementary-pair CMPXCHG16B increments.
+operations, before and after a full restore.
 `WorkerSnapshot.test.mjs` with HEMU_BUS_PROTOCOL=1 preserves CPU,
 devices, pixels, palette, disk, active game and settings across full restore.
 The same option on WorkerLegacyFault.test.mjs tests the actual historical 7ea5d3e
@@ -115,8 +108,6 @@ Both BSP and AP initialization independently reject an unmet requirement
 before touching their shared memory/control state. Full saves whose legacy
 module cannot coordinate retain version 1 and never claim wide-operation
 support. Native host implementations of this protocol remain separate work.
-The aligned CMPXCHG16B path uses the same imports, ownership lifetime and saved
-format; it does not silently introduce a second lock or protocol version.
 
 ## Controller checks
 

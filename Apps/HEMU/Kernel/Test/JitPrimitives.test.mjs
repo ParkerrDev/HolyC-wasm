@@ -104,14 +104,8 @@ for(const prefix of [[0x48,0xFF,0xC0],[0x48,0xC1,0xE0,1],[0x48,0x01,0xC8]]) {
   Compare([...prefix,0x48,0xF7,0xF3],2,{regs:{0:17,1:9,2:0,3:3}});
   Compare([...prefix,0x48,0xF7,0xF3],2,{regs:{0:17,1:9,2:0,3:0}},undefined,1);
 }
-// RIP-relative addressing starts after the trailing immediate. Results for these
-// byte sequences were checked on x86-64 with the operand at the target address.
+// RIP-relative addressing starts after the trailing immediate.
 const ripOperand={operand:0x1122334455667788n,regs:{0:0x1020304050607080n}};
-for(const [op,result] of [[0xA4,0x9119A22AB33BC408n],[0xAC,0x0022446688AACCEFn]]) {
-  Start([0x48,0x0F,op,0x05,0xF7,0x07,0,0,7],ripOperand);ex.Step();
-  assert.equal(get(a[0]+6144),result);
-  assert.equal(get(a[3]),4105n);
-}
 Compare([0x66,0x48,0x69,0x05,0xF4,0x07,0,0,0xF7,0xFF,0xFF,0xFF],1,ripOperand,
   ()=>assert.equal(get(a[1]),0x65CC3298FF65CC38n));
 //CWD preserves the upper 48 bits of RDX. CDQ clears its upper dword.

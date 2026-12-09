@@ -77,12 +77,12 @@ U64 SplitAddr(I64 n)
       expected=fields.slice(4,9).map(w=>BigInt("0x"+w)),expectedMem=Buffer.from(fields[9],"hex"),
       mask=(1n<<BigInt(size*8))-1n,sign=1n<<BigInt(size*8-1),
       value=seed===1?sign-1n:seed===2?mask:0n,
-      arg=op===14?0xD123456700000000n|(value>>32n):seed===1?1n:seed===2?0x12345678n&mask:mask;
-    let acc=seed===2?value:BigInt.asUintN(64,~value);
-    if(op===14)acc=0xA123456700000000n|(acc&0xFFFFFFFFn);
-    const body=op<7?[op*8+1,0x17]:op<=10?[op<=8?0xFF:0xF7,7+(op-7)*8]:
-      op===11?[0x87,0x17]:[0x0F,op===12?0xC1:op===13?0xB1:0xC7,op===14?0x0F:0x17],
-      code=[...(op===11?[]:[0xF0]),...(size===2?[0x66]:size===8&&op!==14?[0x48]:[]),...body];
+      arg=seed===1?1n:seed===2?0x12345678n&mask:mask,
+      acc=seed===2?value:BigInt.asUintN(64,~value);
+    //XADD, CMPXCHG and CMPXCHG8B (ops 12 to 14) are #UD in HEMU: V5.03 never emits them.
+    if(op>11)continue;
+    const body=op<7?[op*8+1,0x17]:op<=10?[op<=8?0xFF:0xF7,7+(op-7)*8]:[0x87,0x17],
+      code=[...(op===11?[]:[0xF0]),...(size===2?[0x66]:size===8?[0x48]:[]),...body];
     for(const cores of [1,4])for(const compiled of [false,true])for(const alias of [false,true]) {
       const addr=0x3000+offset,prefix=compiled?[0x4D,0x8D,0x40,1]:[],
         address=BigInt(addr)+(alias?0x10000000000n:0n);
@@ -124,8 +124,8 @@ U64 SplitAddr(I64 n)
     mem.fill(0xA5,base+65520,base+65536);dv.setUint16(base+65533,0x1234,true);
     mem.set([0xF0,0x66,0xFF,0x07],base+4096);
     const before=mem.slice(base+65520,base+65536);ex.Step();
-    if(cores===1||coordinated){before[13]=0x35;assert.equal(Get(at[3]),0n);}
-    else assert.equal(Get(at[3]),2n);
+    //The field fits one CAS word, so no core count needs the bus lock.
+    before[13]=0x35;assert.equal(Get(at[3]),0n);
     assert.deepEqual(mem.slice(base+65520,base+65536),before,"the valid tail field preserves the byte beyond guest RAM");
   }
   Put(at[6],65536n);
