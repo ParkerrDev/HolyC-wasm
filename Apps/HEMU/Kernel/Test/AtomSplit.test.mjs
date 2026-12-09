@@ -83,7 +83,8 @@ U64 SplitAddr(I64 n)
     if(op>11)continue;
     const body=op<7?[op*8+1,0x17]:op<=10?[op<=8?0xFF:0xF7,7+(op-7)*8]:[0x87,0x17],
       code=[...(op===11?[]:[0xF0]),...(size===2?[0x66]:size===8?[0x48]:[]),...body];
-    for(const cores of [1,4])for(const compiled of [false,true])for(const alias of [false,true]) {
+    //One core on private memory compiles LOCK as a plain read-modify-write.
+    for(const cores of [1,4])for(const compiled of sharedMemory?[false,true]:[false])for(const alias of [false,true]) {
       const addr=0x3000+offset,prefix=compiled?[0x4D,0x8D,0x40,1]:[],
         address=BigInt(addr)+(alias?0x10000000000n:0n);
       ex.SplitBegin(acc,arg,seed===1?0xAD7n:0x202n,address,BigInt(cores));

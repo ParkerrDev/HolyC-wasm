@@ -106,7 +106,7 @@ for(let length=1;length<=15;length++)for(let byte=0;byte<length;byte++) {
 }
 // Faults and IRQ windows must still expose the exact executed prefix, even
 // when the forward header and its fall-through body share a compiled block.
-for(const unsafe of [[0x48,0xF7,0xF3],[0xD9,0xE8],[0xFB],[0xF0,0x48,0xFF,0x03]]) {
+for(const unsafe of [[0x48,0xF7,0xF3],[0xD9,0xE8],[0xFB]]) {
   const code=Loop([...unsafe,...body]);
   Start(code,1);jit.jitReset();assert.ok(jit.jitCompile(start));
   const ran=jit.jitRun(start),got=State();

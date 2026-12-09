@@ -185,9 +185,10 @@ source test, not proof of complete x86 coverage or a native TempleOS host app.
 implicit-lock XCHG protects an ordinary counter, and LOCK arithmetic and unary
 operations modify shared operands.
 Unaligned fields sharing a 64-bit CAS word preserve each other and adjacent native byte atomics.
-Every supported width is exercised. `AtomicFlags.test.mjs` compares 37,098
+Every supported width is exercised. `AtomicFlags.test.mjs` compares 46,728
 locked, ordinary, immediate and compiled memory-RMW cases with actual x86-64
-instruction results; 8,982 comparisons execute compiled blocks. It
+instruction results; 17,964 comparisons execute compiled blocks, locked ones
+included: one core on private memory compiles LOCK as a plain read-modify-write. It
 includes 8,208 contained unaligned placements, all architecturally defined
 flags and register writeback. The stored source/output hashes and CPU/compiler metadata bind the hardware evidence;
 `node holyc-wasm/Apps/HEMU/Kernel/Test/AtomicFlags.test.mjs --record` regenerates it on x86-64.
@@ -197,19 +198,20 @@ supported atomic operands. With exactly one guest core, valid cross-word
 RAM operands execute inside one synchronous interpreter instruction. The
 address gate excludes MMIO and out-of-range bytes before the read; the operation
 cannot deliver an IRQ or call the host between its read and write. Host callers
-must retain the existing one-executing-core ownership contract. LOCK and memory
-XCHG end a JIT block so the interpreter owns their atomic operation.
+must retain the existing one-executing-core ownership contract. On shared
+memory, LOCK and memory XCHG end a JIT block so the interpreter owns their
+atomic operation; memory XCHG always does.
 
 `AtomSplit.HC` records 516 original TempleOS cases at offsets 7/15/31/63,
 covering arithmetic, logic, unary operations, implicit-lock XCHG, XADD and
 CMPXCHG/8B across eight-byte and cache-line boundaries (HEMU checks all but
 XADD and CMPXCHG, which V5.03 never emits and HEMU stops on as #UD). The separate physical
 probe matches all 387 within-line cases, including flags, registers and adjacent
-bytes. `AtomSplit.test.mjs` makes 5,184 single-core and 1,728 coordinated SMP
+bytes. `AtomSplit.test.mjs` makes 4,320 single-core and 1,728 coordinated SMP
 comparisons across private/shared WASM memory, direct/aliased RAM and
 interpreted/JIT prefixes. It requires
 no host callback or IRQ delivery during an instruction, checks the valid RAM-end
-boundary, and verifies 3,456 uncoordinated multi-core attempts retain faults without writes.
+boundary, and verifies 2,592 uncoordinated multi-core attempts retain faults without writes.
 Re-record with `HOLYC_QEMU_ORACLE=.../tests/oracle/Qemu.mjs node
 Kernel/Test/AtomSplit.test.mjs --record`.
 

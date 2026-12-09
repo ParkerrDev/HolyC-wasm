@@ -37,10 +37,10 @@ const Probe=n=>ex.ShiftProbe(BigInt(n));
 jit.jitState(Probe(3),Probe(4),Probe(5),Number(Probe(2)),ex.memory,ex.RdMem,ex.WrMem);
 const cases=readFileSync(new URL("./ShiftOracle.txt",import.meta.url),"utf8").trim().split("\n");
 let compiled=0,checks=0,expectedCompiled=0;
-for(const mode of ["cl","immediate","jit","one"])for(const row of cases) {
+for(const mode of ["cl","immediate","jit","one","cljit"])for(const row of cases) {
   const [size,op,count,value,initial,result,flags]=row.split(" "),s=Number(size),o=Number(op),
     masked=Number(count)&(s===8?63:31),bits=s*8,label=mode+" "+row;
-  if(mode==="one" && Number(count)!==1)continue;
+  if(mode==="one" && Number(count)!==1 || mode==="cljit" && o<4)continue;
   let effective=masked,mask=0xED5n;
   if(o<2)effective%=bits;
   else if(o<4 && s<4)effective%=bits+1;
@@ -49,8 +49,8 @@ for(const mode of ["cl","immediate","jit","one"])for(const row of cases) {
     mask&=~0x10n; //AF undefined for nonzero shifts.
     if(o!==7 && masked>=bits)mask&=~1n;
   }
-  ex.ShiftBegin(BigInt(size),BigInt(op),BigInt(count),BigInt("0x"+value),BigInt("0x"+initial),mode==="one"?2n:BigInt(mode!=="cl"));
-  if(mode==="jit" || mode==="one") {
+  ex.ShiftBegin(BigInt(size),BigInt(op),BigInt(count),BigInt("0x"+value),BigInt("0x"+initial),mode==="one"?2n:BigInt(!mode.startsWith("cl")));
+  if(mode==="jit" || mode==="one" || mode==="cljit") {
     jit.jitReset();
     const count=jit.jitCompile(4096);
     assert.equal(count,1,label+" must translate");expectedCompiled++;
@@ -61,6 +61,6 @@ for(const mode of ["cl","immediate","jit","one"])for(const row of cases) {
   assert.equal(BigInt.asUintN(64,Probe(0)),BigInt("0x"+result),label+" result");
   assert.equal(Probe(1)&mask,BigInt("0x"+flags)&mask,label+" flags");checks++;
 }
-assert.equal(compiled,expectedCompiled,"immediate/by-one shifts and rotates must compile");
-console.log(`${checks} x86 shift/rotate hardware comparisons passed (${compiled} compiled): all widths, both carry inputs, masked counts, overflow and register preservation.`);
+assert.equal(compiled,expectedCompiled,"immediate/by-one shifts and rotates and shifts by CL must compile");
+console.log(`${checks} x86 shift/rotate hardware comparisons passed (${compiled} compiled): all widths, both carry inputs, masked counts, compiled shifts by CL, overflow and register preservation.`);
 

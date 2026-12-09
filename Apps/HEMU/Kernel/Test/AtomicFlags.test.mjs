@@ -34,11 +34,11 @@ for(const row of cases.filter(row=>Number(row.split(" ")[1])<12)) {
     [value,arg,acc,flags,...expected]=words.map(w=>BigInt("0x"+w)),prefix=s===2?[0x66]:s===8?[0x48]:[],
     body=o<7?[o*8+(s===1?0:1),0x13]:
       o<=10?[o<=8?(s===1?0xFE:0xFF):(s===1?0xF6:0xF7),0x03+(o-7)*8]:[s===1?0x86:0x87,0x13],
-    variants=[{locked:true},{locked:false},{locked:false,jit:true}];
+    variants=[{locked:true},{locked:false},{locked:false,jit:true},{locked:true,jit:true}];
   if(o<7 && (s<8 || BigInt.asIntN(32,arg)===BigInt.asIntN(64,arg))) {
     const length=s===1?1:s===2?2:4,imm=Array.from({length},(_,i)=>Number(arg>>BigInt(i*8)&255n)),
       code=[s===1?0x80:0x81,0x03+o*8,...imm];
-    variants.push({locked:true,code},{locked:false,code},{locked:false,code,jit:true});
+    variants.push({locked:true,code},{locked:false,code},{locked:false,code,jit:true},{locked:true,code,jit:true});
   }
   if(s===2 || s===4)for(const offset of s===2?[1,3,5]:[1,2,3])variants.push({locked:true,offset});
   for(const variant of variants) {

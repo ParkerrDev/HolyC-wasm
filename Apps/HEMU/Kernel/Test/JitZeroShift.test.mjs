@@ -54,8 +54,9 @@ for(const sharedMemory of [false,true]) {
   }
   // A zero-count read/modify/write still reaches device memory.
   Compare([0x48,0xC1,0x3B,0],0,0xFEE00310n,3);
-  for(const width of [1,2,4,8])for(const op of [0,1,4,5,7])for(const count of [0,width===8?64:32,128,192])
-    for(const immediate of [true])for(const operand of [3,4,5,9,-1])
+  //Shifts by CL compile; rotates by CL stay with the interpreter.
+  for(const width of [1,2,4,8])for(const op of [0,1,4,5,7])for(const count of [0,1,37,width===8?64:32,128,192])
+    for(const immediate of op<4?[true]:[true,false])for(const operand of [3,4,5,9,-1])
       for(const address of [BigInt(DATA),BigInt(SIZE-1),BigInt(SIZE),0x10000001800n,-0x1FFFFCF0n]) {
         const rex=(width===8?8:0)|(operand===9?1:0),code=[...(width===2?[0x66]:[]),...(rex?[0x40|rex]:[]),
           (immediate?0xC0:0xD2)+(width===1?0:1)],field=op<<3;
