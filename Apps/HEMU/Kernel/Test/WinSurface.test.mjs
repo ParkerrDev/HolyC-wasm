@@ -114,6 +114,14 @@ for (const pending of [false,true]) {
   assert.equal(m.ex.GuestCallAck(),0n,"injected guest calls cannot hold the capture barrier");
   assert.deepEqual(m.Trace(),{locks:0,unlocks:0,locked:false});
 }
+for (const [code,err] of [[[0xEB,0xFE],1n],[[0xF4],2n],[[0xC3],0n]]) {
+  const m=await Machine(code,{flags:512});
+  m.ex.GuestCallPost(4096n,0n,0n,1000n);
+  assert.equal(m.ex.GuestInfo(9n),err?4n:3n,"a spinning or halting call fails, a returning one is done");
+  assert.equal(m.ex.GuestInfo(11n),err);
+  m.ex.GuestCallAck();
+  assert.equal(m.ex.GuestInfo(9n),0n);
+}
 for (const jitted of [false,true]) {
   const m=await Machine([...acquire,0xFB,0xFA,...release,0xF4],{jitted}),ex=m.ex;
   if (jitted) {
