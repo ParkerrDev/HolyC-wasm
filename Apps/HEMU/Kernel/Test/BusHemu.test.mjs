@@ -57,7 +57,8 @@ if(!isMainThread) {
   parentPort.postMessage({kind:"ready"});
 } else {
   const {compileHemu,hemuFile}=await import("../Compile.js");
-  const Expand=name=>hemuFile(name).replace(/^#include\s+"([^"]+)".*$/gm,(_,child)=>Expand(child));
+  const Expand=name=>hemuFile(name).replace(/^#include\s+"([^"]+)".*$/gm,
+    (_,child)=>Expand(child==="SnapRegs"?"SnapRegsSmp":child));
   for(const scenario of ["split","cmp16"]) {
     const pair=scenario==="cmp16";
     let source=Expand("Snapshot.HC");
