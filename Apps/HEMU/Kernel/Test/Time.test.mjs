@@ -5,6 +5,7 @@ import {createHemuHost} from "../Host.js";
 const r=compileHemu({exports:["InitMem","TimeRst","TimeFrame","TimeRun",
       "TimeAdd","TscRead","IoOut","IoIn","Run","RunCore","RigInit",
       "RigClock","RigCount"],extraSource:`
+#include "CpuRst"
 U0 RigInit()
 {
   I64 i;

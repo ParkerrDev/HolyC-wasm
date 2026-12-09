@@ -5,6 +5,7 @@ import * as jit from "../Jit.js";
 
 const compiled=compileHemu({exports:["InitMem","Run","IoIn","IoOut",
   "CaptureFrom","VideoCapture","TimeFrame","SurfaceInit","SurfaceState","SurfaceCapture","SurfaceJit"],extraSource:`
+#include "CpuRst"
 U0 SurfaceInit(I64 flags=0,I64 pc=4096)
 {
   Reset;

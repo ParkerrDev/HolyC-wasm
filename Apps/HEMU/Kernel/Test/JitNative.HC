@@ -5,7 +5,7 @@ U0 JitNativeDigest(I64 len)
   I64 i,hash=2166136261;
   for (i=0;i<len;i++)
     hash=(hash^jit_module.data[i])*16777619&0xFFFFFFFF;
-  "%d %d %d %08X\n",len,JitConfig[20],JitConfig[21],hash;
+  "%d %d %d %08X\n",len,JitConfig[14],JitConfig[15],hash;
 }
 
 U0 JitNativeCase(U8 *code,I64 cnt)
@@ -23,8 +23,8 @@ U0 JitNativeCase(U8 *code,I64 cnt)
 U0 JitNativeRun()
 {
   I64 i,mode;
-  for (i=0;i<19;i++) JitConfig[i]=0x200+i*64;
-  JitConfig[3]=0x100000;JitConfig[14]=0x4000;JitConfig[15]=0xC000;
+  for (i=0;i<14;i++) JitConfig[i]=0x200+i*64;
+  JitConfig[3]=0x100000;
   JitNativeCase("\x48\xFF\xC0",3);
   JitNativeCase("\x48\x83\xE8\x01\x75\xFA",6);
   JitNativeCase("\x48\x83\xF8\x0A\x7D\x05\x48\xFF\xC0\xEB\xF5",11);
