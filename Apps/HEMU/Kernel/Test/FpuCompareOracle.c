@@ -16,15 +16,13 @@ int main(void)
     UINT64_C(0xfff0000000000000),UINT64_C(0x7ff8000000000021)};
   for(unsigned i=0;i<sizeof(values)/sizeof(*values);i++)
     for(unsigned j=0;j<sizeof(values)/sizeof(*values);j++)
-      for(int op=0;op<4;op++)for(int masked=0;masked<2;masked++)for(int set=0;set<2;set++) {
+      for(int op=0;op<4;op+=2)for(int masked=0;masked<2;masked++)for(int set=0;set<2;set++) {
         union {uint64_t bits;double d;} a={values[i]},b={values[j]};
         uint64_t flags,seed=set?0xAD7:0xA92;
         uint16_t sw,cw=0x37E|masked;
         switch(op) {
           case 0: COMPARE("fcomi %%st(1),%%st"); break;
-          case 1: COMPARE("fucomi %%st(1),%%st"); break;
-          case 2: COMPARE("fcomip %%st(1),%%st"); break;
-          default: COMPARE("fucomip %%st(1),%%st"); break;
+          default: COMPARE("fcomip %%st(1),%%st"); break;
         }
         printf("%016llx %016llx %d %x %llx %llx %x %d\n",(unsigned long long)a.bits,
           (unsigned long long)b.bits,op,cw,(unsigned long long)seed,(unsigned long long)(flags&0x8D5),

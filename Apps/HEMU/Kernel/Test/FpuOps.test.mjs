@@ -43,35 +43,18 @@ function Run(code,useJit) {
 const rows=readFileSync(new URL("./FpuOpsOracle.txt",import.meta.url),"utf8").trim().split("\n").filter(x=>!x.startsWith("#"));
 for(const useJit of [false,true])for(const row of rows) {
   const [kind,...a]=row.split(" "),label=`${useJit?"JIT":"interpreter"} ${row}`;
-  if(kind==="MOVE") {
-    const [op,flags,value,after]=a,mode=Number(op),code=[mode<4?0xDA:0xDB,0xC1+(mode%4)*8];
-    for(const top of [0,3,7]) {
-      ex.OpsBegin(...code.map(BigInt),BigInt("0x"+flags),BigInt(top),1.25,-3.5,0n,0x4500n);
-      Run(code,useJit);
-      assert.equal(Get(11),BigInt("0x"+value),label);
-      assert.equal(Get(8),BigInt("0x"+after),label+" flags");
-      assert.equal(Get(9),BigInt(top),label+" top");
-      assert.equal(Get(10),0x4500n|BigInt(top<<11),label+" status");
-      assert.equal(Get(13),0n,label+" supported");cases++;
-    }
-  } else if(kind==="STATUS") {
-    const [top,before,after]=a,code=[0xDF,0xE0,0xDB,0xE2,0xDD,0x3B];
-    ex.OpsBegin(0n,0n,0xAD7n,BigInt(top),1.25,-3.5,0x1122334455667788n,1n);
-    Run(code,useJit);
-    assert.equal(Get(14)&0xFFFFn,BigInt("0x"+before),label+" FNSTSW AX");
-    assert.equal(Get(15),0x1122334455660000n|BigInt("0x"+after),label+" FNCLEX and FNSTSW memory");
-    assert.equal(Get(8),0xAD7n,label+" flags");assert.equal(Get(13),0n,label+" supported");cases++;
-  } else {
-    assert.equal(kind,"ICOMP");
-    const [width,pop,left,right,sw]=a,code=[width==="2"?0xDE:0xDA,pop==="1"?0x18:0x10];
-    ex.OpsBegin(...code.map(BigInt),0xAD7n,7n,Number(left),-3.5,BigInt(right),0n);
-    Run(code,useJit);
-    assert.equal(Get(10),BigInt("0x"+sw),label);
-    assert.equal(Get(8),0xAD7n,label+" flags");assert.equal(Get(13),0n,label+" supported");cases++;
-  }
+  assert.equal(kind,"STATUS");
+  const [top,before,after]=a,code=[0xDF,0xE0,0x66,0x89,0x03,0xDB,0xE2,0xDF,0xE0];
+  ex.OpsBegin(0n,0n,0xAD7n,BigInt(top),1.25,-3.5,0x1122334455667788n,1n);
+  Run(code,useJit);
+  assert.equal(Get(15),0x1122334455660000n|BigInt("0x"+before),label+" FNSTSW AX");
+  assert.equal(Get(14)&0xFFFFn,BigInt("0x"+after),label+" FNCLEX");
+  assert.equal(Get(8),0xAD7n,label+" flags");assert.equal(Get(13),0n,label+" supported");cases++;
 }
 for(const useJit of [false,true])for(const code of [[0xD9,0xD1],[0xDB,0xF8],[0xDF,0xE1],
-  [0xDE,0xD8],[0xDD,0xF8],[0xD9,0x08],[0xDB,0x28],[0xDB,0x38],[0xDD,0x20],[0xD9,0x30],[0xD9,0xF5]]) {
+  [0xDE,0xD8],[0xDD,0xF8],[0xD9,0x08],[0xDB,0x28],[0xDB,0x38],[0xDD,0x20],[0xD9,0x30],[0xD9,0xF5],
+  [0xDA,0xC1],[0xDA,0x10],[0xDE,0x18],[0xD9,0xC9],[0xDF,0x20],[0xD9,0xF6],[0xDD,0x38],[0xD9,0x00],
+  [0xDB,0xE9],[0xD9,0xF4],[0xD9,0xFB]]) {
   ex.OpsBegin(...code.map(BigInt),0xAD7n,3n,1.25,-3.5,0x1122334455667788n,0x4500n);
   const start=output.length;
   Run(code,useJit);
@@ -82,5 +65,5 @@ for(const useJit of [false,true])for(const code of [[0xD9,0xD1],[0xDB,0xF8],[0xD
   assert.equal(Get(8),0xAD7n);assert.equal(Get(9),3n);
   assert.equal(Get(15),0x1122334455667788n);cases++;
 }
-assert.equal((output.match(/BADOPX87/g)||[]).length,22,"every unsupported instruction is diagnosed");
-console.log(`${cases} x87 dispatch checks: independent FCMOV, status/clear, integer comparison results and explicit unsupported-instruction stops.`);
+assert.equal((output.match(/BADOPX87/g)||[]).length,44,"every unsupported instruction is diagnosed");
+console.log(`${cases} x87 dispatch checks: status/clear and explicit stops for every form V5.03 never uses.`);

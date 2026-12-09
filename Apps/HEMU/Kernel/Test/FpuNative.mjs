@@ -17,7 +17,7 @@ if(native) {
     code=Buffer.from('Option(OPTf_WARN_PAREN,ON);\n'+probe.toString("latin1").replace('#include "Fpu"',source),"latin1"),
     result=await QemuRun([code],{timeout:120}),row=result.results[0];
   assert.equal(row.except,"");
-  assert.equal(row.out.trim().split("\n").length,484,row.out);
+  assert.equal(row.out.trim().split("\n").length,420,row.out);
   writeFileSync(file,JSON.stringify({backend:result.backend,probeHash:hash(probe),
     sourceHash:hash(Buffer.from(source,"latin1")),out:row.out},null,2)+"\n");
   console.log("Native FPU module:",result.evidence);
@@ -35,4 +35,4 @@ const host=createTaskHost({jit:compiled.jit,ansi:false,onText:text=>output+=text
 host.attach(instance);
 try {await host.run();} finally {await host.dispose();}
 assert.equal(output,expected.out);
-console.log("484 FPU module outputs match original V5.03 compilation: bit casts, sign operations, arithmetic, rounding, stores, constants and polar angle.");
+console.log("420 FPU module outputs match original V5.03 compilation: bit casts, sign operations, arithmetic, rounding, stores, constants and polar angle.");

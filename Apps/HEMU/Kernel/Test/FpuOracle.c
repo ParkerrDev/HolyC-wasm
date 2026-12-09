@@ -12,23 +12,15 @@ int main(void)
     0x1p63-1024.0,0x1p63,-0x1p63,-0x1p63-2048.0,1e30,-1e30,INFINITY,-INFINITY,NAN};
   for (unsigned i=0;i<sizeof(values)/sizeof(*values);i++)
     for (int rc=0;rc<4;rc++)
-      for (int size=2;size<=8;size*=2)
-        for (int trunc=0;trunc<2;trunc++) {
-          double value=values[i];
-          uint16_t cw=0x37F|(rc<<10),sw;
-          union {double d;uint64_t u;} bits={value};
-          uint64_t out=0;
-          if (trunc) {
-            if(size==2) STORE("fisttps");
-            if(size==4) STORE("fisttpl");
-            if(size==8) STORE("fisttpll");
-          } else {
-            if(size==2) STORE("fistps");
-            if(size==4) STORE("fistpl");
-            if(size==8) STORE("fistpll");
-          }
-          printf("%016llx %d %d %d %016llx %x\n",(unsigned long long)bits.u,rc,size,trunc,(unsigned long long)out,sw&0x221);
-        }
+      for (int trunc=0;trunc<2;trunc++) {
+        double value=values[i];
+        uint16_t cw=0x37F|(rc<<10),sw;
+        union {double d;uint64_t u;} bits={value};
+        uint64_t out=0;
+        if (trunc) STORE("fisttpll");
+        else STORE("fistpll");
+        printf("%016llx %d %d %016llx %x\n",(unsigned long long)bits.u,rc,trunc,(unsigned long long)out,sw&0x221);
+      }
   __asm__ volatile("fninit");
   return 0;
 }

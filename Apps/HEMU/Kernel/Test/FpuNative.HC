@@ -50,7 +50,7 @@ U64 fpu_bits[8]={0,0x8000000000000000,0x3FF4000000000000,
 
 U0 FpuNative()
 {
-  I64 i,j,mode,size;
+  I64 i,j,mode;
   U64 mem_value;
   F64 value,arg;
   for (i=0;i<8;i++) {
@@ -64,18 +64,16 @@ U0 FpuNative()
     value=fpu_bits[i](F64);
     "CLASS %d %016X\n",FCompare(value,value)&F_PF!=0,F64ToInt(value);
     for (j=0;j<8;j++) {
-      arg=fpu_bits[j](F64);x87_sw=0;
-      FCmpSW(value,arg);
-      "EQ %d %016X\n",FCompare(value,arg)==F_ZF,x87_sw;
+      arg=fpu_bits[j](F64);x87_sw=0;rfl=0;
+      FCmpFL(value,arg);
+      "EQ %d %016X %016X\n",FCompare(value,arg)==F_ZF,x87_sw,rfl;
     }
     for (mode=0;mode<4;mode++) {
       "SPECIAL %016X\n",FIntRound(value,mode)(U64);
-      for (size=2;size<=8;size*=2) {
-	fsp=3;FPU_ST0=value;x87_cw=0x37F|mode<<10;x87_sw=0;
-	mem_value=0xA5A5A5A5A5A5A5A5;ea=&mem_value;
-	FIntStore(size,FALSE,TRUE);
-	"RANGE %016X %016X %d\n",mem_value,x87_sw,fsp;
-      }
+      fsp=3;FPU_ST0=value;x87_cw=0x37F|mode<<10;x87_sw=0;
+      mem_value=0xA5A5A5A5A5A5A5A5;ea=&mem_value;
+      FIntStore(FALSE);
+      "RANGE %016X %016X %d\n",mem_value,x87_sw,fsp;
     }
   }
   for (i=0;i<16;i++)

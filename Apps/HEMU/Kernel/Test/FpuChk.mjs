@@ -45,10 +45,10 @@ for(const mode of ['interpreter','jit'])for(const [value,flags] of [[-2,0x100],[
 }
 console.log('FTST/FNSTSW: negative, positive, both zeros, NaN and infinities match in interpreter and JIT.');
 
-// Intel SDM opcode tables: /4 and /6 compute ST0 op ST(i) for D8, DC and DE,
-// while /5 and /7 compute ST(i) op ST0. DC/DE store in ST(i), DE also pops.
+// Intel SDM opcode tables: /4 and /6 compute ST0 op ST(i) for D8,
+// while DE computes ST(i) op ST0 for them, stores in ST(i) and pops.
 let cases=0;
-for(const mode of ['interpreter','jit'])for(const op of [0xD8,0xDC,0xDE])
+for(const mode of ['interpreter','jit'])for(const op of [0xD8,0xDE])
 for(const slot of [1,3])for(const top of [0,3,7])for(const [a,b] of [[12,3],[-7,2]])
 for(const [sub,expected] of [[0,a+b],[1,a*b],[4,a-b],[5,b-a],[6,a/b],[7,b/a]]){
   ex.FpuArithBegin(BigInt(op),BigInt(0xC0+sub*8+slot),a,b,BigInt(top));

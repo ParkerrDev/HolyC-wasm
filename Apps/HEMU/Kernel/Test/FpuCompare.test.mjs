@@ -40,7 +40,7 @@ for(const row of readFileSync(new URL("./FpuCompareOracle.txt",import.meta.url),
   if(unmasked)architectureRows++;
   if((expected&0x8D5n)!==hardware)hardwareDifferences++;
   for(const top of [0,3,7])for(const slot of [1,3])for(const useJit of [false,true]) {
-    ex.CompareBegin(mode<2?0xDBn:0xDFn,mode%2?5n:6n,BigInt(slot),BigInt(top),left,right,BigInt("0x"+cw),BigInt("0x"+seed));
+    ex.CompareBegin(mode<2?0xDBn:0xDFn,6n,BigInt(slot),BigInt(top),left,right,BigInt("0x"+cw),BigInt("0x"+seed));
     if(useJit) {
       jit.jitReset();assert.equal(jit.jitCompile(4096),1);
       if(jit.jitRun(4096))compiled++;

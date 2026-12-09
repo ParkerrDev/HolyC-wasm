@@ -319,19 +319,20 @@ iteration), `__capture_lock` and `__capture_unlock`. The stock host uses an
 always-successful capture lock for one core; the production worker uses a
 per-generation shared-memory barrier when its AP workers are running.
 
-`FpuOracle.txt` records 816 masked FISTP/FISTTP operations on real x86
-hardware. `FpuCvt.test.mjs` checks the interpreter and JIT against it,
-including status flags, integer widths, rounding ties, NaN and overflow.
+`FpuOracle.txt` records 272 masked FISTP/FISTTP m64 operations on real x86
+hardware, the only integer stores V5.03 uses. `FpuCvt.test.mjs` checks the
+interpreter and JIT against it, including status flags, rounding ties, NaN
+and overflow.
 Regenerate on x86 with `cc -O2 Kernel/Test/FpuOracle.c -o /tmp/hemu-fpu-oracle`
 and redirect that executable's output to the fixture. The independent
 QEMU/KVM TempleOS conversion probe agrees on 64-bit invalid conversions.
 This does not cover 80-bit extended intermediates or every FPU exception.
 
-`FpuCompareOracle.txt` retains 784 actual Intel i9-14900HX comparisons,
-including masked and unmasked invalid operands. `FpuCompare.test.mjs` tests
-both execution engines at three stack tops and two operand slots, preserving
-C0/C2/C3 and clearing C1. The corrected FUCOMI encodings are DB/DF E8+i;
-FCOMI is DB/DF F0+i. The stream regression also checks that NaN interpreter
+`FpuCompareOracle.txt` retains 392 actual Intel i9-14900HX FCOMI and FCOMIP
+comparisons, including masked and unmasked invalid operands.
+`FpuCompare.test.mjs` tests both execution engines at three stack tops and two
+operand slots, preserving C0/C2/C3 and clearing C1. FCOMI is DB/DF F0+i;
+FUCOMI (DB/DF E8+i) is unsupported, as V5.03 never uses it. The stream regression also checks that NaN interpreter
 fallbacks preserve earlier cached stack values and pending integer flags.
 
 The exception contract follows Intel SDM revision 089, volume 2A pp. 3-320 to 3-321:
@@ -365,14 +366,14 @@ instructions cannot silently pass a coverage gate. The former low-64-bit
 uses the documented tag-less approximation needed by TempleOS's FFREE /
 FINCSTP discard sequence; success is not a claim of complete stack-tag checks.
 
-`FpuOpsOracle.c` records 108 additional real x86 results: all eight FCMOV
-conditions against all CF/PF/ZF combinations, FNSTSW/FNCLEX at eight stack
-positions, and signed 16/32-bit FICOM/FICOMP comparisons. The 494-check gate
-repeats them through both execution engines, checks memory-store width and
-register/flag preservation, then requires 22 unsupported cases to stop
-without changing their operands. FNSTSW now includes TOP in both interpreter
-and JIT results. The old integer-memory compare path incorrectly dispatched
-those encodings as arithmetic; it now updates status and pops as required.
+HEMU's x87 holds only the forms V5.03 runs or its compiler emits: m64 float
+loads, stores and arithmetic, m32/m64 FILD, m64 FISTP/FISTTP, the control
+word, FNSTSW AX, FNCLEX, FNINIT, FCOMI(P), FFREE, FINCSTP, D8 and DE
+register arithmetic and the D9 constants and functions. `FpuOpsOracle.c`
+records FNSTSW/FNCLEX at eight stack positions on real x86. The 60-check
+gate repeats them through both execution engines, then requires 22
+unsupported forms (FCMOV, FICOM, FXCH, FBLD, FUCOMI, m32 floats, FXTRACT,
+FSINCOS and others) to stop in both engines without changing their operands.
 
 `CpuFault(0)` reports the first stopped CPU as `(core<<8)|reason`, or zero;
 `CpuFault(1)` reports its instruction pointer. Hosts do not read CPU structure

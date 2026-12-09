@@ -8,17 +8,12 @@ import * as jit from "../Jit.js";
 // Intel SDM Vol.2A, FIST/FISTP and FISTTP:
 // https://cdrdv2.intel.com/v1/dl/getContent/671199
 const extra=`
-U0 ConvertBegin(U64 bits,I64 rc,I64 size,Bool trunc)
+U0 ConvertBegin(U64 bits,I64 rc,Bool trunc)
 {
-  I64 op=0xDF,sub=3;
+  I64 op=0xDF,sub=7;
   fsp=3;FPU_ST0=bits(F64);x87_sw=0;x87_cw=0x37F|(rc<<10);
   rfl=0xAD7;reg[0]=6144;rip=4096;halted=0;
-  if (size==4) op=0xDB;
-  else if (size==8) sub=7;
-  if (trunc) {
-    sub=1;
-    if (size==8) op=0xDD;
-  }
+  if (trunc) {op=0xDD;sub=1;}
   mem[4096]=op;mem[4097]=sub<<3;mem[4098]=0xF4;
   WrMem(6144,8,0);
 }
@@ -45,8 +40,8 @@ const cases=readFileSync(new URL("./FpuOracle.txt",import.meta.url),"utf8").trim
 let compiled=0;
 for (const mode of ["interpreter","jit"])
   for (const row of cases) {
-    const [bits,rc,size,trunc,result,status]=row.split(" "),label=mode+" "+row;
-    ex.ConvertBegin(BigInt("0x"+bits),BigInt(rc),BigInt(size),BigInt(trunc));
+    const [bits,rc,trunc,result,status]=row.split(" "),label=mode+" "+row;
+    ex.ConvertBegin(BigInt("0x"+bits),BigInt(rc),BigInt(trunc));
     if (mode=="jit") {
       jit.jitReset();
       if (jit.jitCompile(4096)) {
@@ -60,4 +55,4 @@ for (const mode of ["interpreter","jit"])
     assert.equal(probe(2),0xAD7n,label+" preserves EFLAGS");
   }
 assert.ok(compiled>=cases.length*5/6,"all supported integer stores must use the JIT");
-console.log(`${cases.length*2} x87 integer-store hardware comparisons passed (${compiled} compiled): NaN, overflow, destination widths, ties and all rounding modes.`);
+console.log(`${cases.length*2} x87 integer-store hardware comparisons passed (${compiled} compiled): NaN, overflow, ties and all rounding modes of FISTP and FISTTP m64.`);
