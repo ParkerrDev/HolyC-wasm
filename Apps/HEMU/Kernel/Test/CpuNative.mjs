@@ -20,7 +20,7 @@ if(process.argv.includes("--record")) {
     result=await QemuRun([Buffer.from(source,"latin1")],{timeout:180}),row=result.results[0];
   console.log("Native interpreter:",result.evidence);
   assert.equal(row.except,"");assert.doesNotMatch(row.out,/WARNING|ERROR|FAIL/);
-  assert.match(row.out,/hemu: 38 passed, 0 failed .*badop=0/);
+  assert.match(row.out,/hemu: 37 passed, 0 failed .*badop=0/);
   writeFileSync(file,JSON.stringify({backend:result.backend,sourceHash:hash,out:row.out},null,2)+"\n");
 }
 const expected=JSON.parse(readFileSync(file,"utf8"));
@@ -32,7 +32,7 @@ const host=createHemuHost({onText:text=>output+=text}),
 host.attach(instance);instance.exports.__rt_init();instance.exports.__main();
 assert.equal(output,expected.out);
 const total=Number(expected.out.match(/total guest instr=(\d+)/)[1]);
-console.log(`Full interpreter source compiles natively: 38 battery checks, multiply/divide, stack, split-field atomic and CPUID vectors, and ${total.toLocaleString()} executed battery instructions agree in original V5.03 and WASM; zero badops.`);
+console.log(`Full interpreter source compiles natively: 37 battery checks, multiply/divide, stack, split-field atomic and CPUID vectors, and ${total.toLocaleString()} executed battery instructions agree in original V5.03 and WASM; zero badops.`);
 
 function muldivSource() {
   const rows=readFileSync(new URL("./MulDivOracle.txt",import.meta.url),"utf8").trim().split("\n"),

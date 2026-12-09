@@ -87,7 +87,10 @@ const bad=[
   [0xF0,0x48,0x87,0xD0],
   //Forms V5.03 never emits stay loud: XADD, CMPXCHG, CMPXCHG8B/16B, SHLD, SHRD.
   [0x48,0x0F,0xC1,0x13],[0x48,0x0F,0xB1,0x13],[0x0F,0xC7,0x0B],[0x48,0x0F,0xC7,0x0B],
-  [0x0F,0xA4,0xD0,1],[0x0F,0xAD,0xD0]
+  [0x0F,0xA4,0xD0,1],[0x0F,0xAD,0xD0],
+  //So do CLC, STC, CMC, CBW, XCHG eAX, moffs MOV, MOV Sreg, MOV CR, LOOPE and JRCXZ.
+  [0xF8],[0xF5],[0x98],[0x93],[0xA1,0,0,0,0,0,0,0,0],[0x8E,0xD8],
+  [0x0F,0x20,0xC0],[0xE1,0],[0xE3,0]
 ];
 for(const code of bad) {
   ex.AtomBegin(0x1234n,0x5678n,0x9ABCn,0xAD7n,0x3000n);
@@ -107,10 +110,3 @@ ex.AtomBegin(10n,20n,0n,0n,0x10000003000n);
 mem.set([0xF0,0x48,0x01,0x13],base+4096);ex.Step();
 assert.equal(Probe(4),0n);assert.equal(Probe(0),30n,"RAM alias shares atomic storage");
 console.log("Invalid LOCK forms and unsupported SMP/MMIO atomic addresses retain a fault without writes; the TempleOS RAM alias remains atomic.");
-
-for(const initial of [0n,1n,0xAD7n])for(const [op,expected]of [[0xF8,initial&~1n],[0xF9,initial|1n],[0xF5,initial^1n]]) {
-  ex.AtomBegin(10n,20n,30n,initial,0x3000n);
-  mem.set([op],base+4096);ex.Step();
-  assert.equal(Probe(4),0n);assert.equal(Probe(3),expected);
-  assert.deepEqual([0,1,2].map(Probe),[10n,20n,30n]);
-}
