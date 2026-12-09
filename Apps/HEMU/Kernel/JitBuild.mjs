@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync} from "node:fs";
 import {compileHolyC} from "../../../src/compiler.js";
 
 //The emitter uses fixed buffers and an unshared shadow stack.
-const pages=16,pageBytes=65536;
+const pages=32,pageBytes=65536;
 const root=HemuPath("Kernel/"),source=BIT_SCAN_SRC+STR_MEM_SRC+readFileSync(new URL("JitCore.HC",root),"utf8"),
   result=compileHolyC(source,{filename:"JitCore.HC",noPrelude:true,lenient:false,
     memory:{initial:pages,maximum:pages},defines:{TRUE:"1",FALSE:"0",JIT_WEB:"1"},

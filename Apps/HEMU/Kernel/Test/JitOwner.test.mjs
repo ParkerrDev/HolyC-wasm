@@ -155,22 +155,24 @@ for (const shared of [false,true]) {
   assert.deepEqual(data,expected,'The dispatcher must not put its own stack in guest RAM.');
   count++;
 }
-//The current engine owns a four-byte slot for each folded PC. A changed block
+//The current engine owns a four-byte slot for each hashed PC. A changed block
 //must rearm that slot without writing over the adjacent page or a new owner.
 for (const shared of [false,true]) {
   const owner=Owner(shared),data=new Uint8Array(owner.memory.buffer),view=owner.view,
-    alias=PC^0x10001,entry=tables+slot*4,bound=66;
+    hash=pc=>Number(BigInt.asUintN(32,BigInt(pc)*0x9E3779B1n)),alias=0x1653D4,
+    entry=tables+(hash(PC)>>>14)*4,bound=66;
+  assert.equal(hash(alias)>>>14,hash(PC)>>>14,'The alias shares the packed slot.');
   const imports=jit.jitImports(()=>({}));
   Attach(owner);imports.__jit_slots(BigInt(tables),0n,0n);
   data.set([0x90,0xF4],BASE+PC);
   data.set([0x90,0x90,0xF4],BASE+alias);
   assert.equal(jit.jitCompile(PC),1);
-  view.setUint16(entry,PC>>>16,true);view.setUint16(entry+2,bound+1,true);
+  view.setUint16(entry,hash(PC)&0x3FFF,true);view.setUint16(entry+2,bound+1,true);
   assert.equal(jit.jitDispatch(1),1);
   view.setBigUint64(RIP,BigInt(alias),true);
   assert.equal(jit.jitDispatch(2),0,'Aliased packed slot checks upper PC bits.');
   data[BASE+PC]=0xF4;
-  view.setUint16(entry,alias>>>16,true);view.setUint16(entry+2,bound+2,true);
+  view.setUint16(entry,hash(alias)&0x3FFF,true);view.setUint16(entry+2,bound+2,true);
   assert.equal(jit.jitRun(PC),0);
   assert.equal(view.getUint16(entry+2,true),bound+2,'Old block cannot reset the new owner.');
   assert.equal(jit.jitCompile(alias),2);

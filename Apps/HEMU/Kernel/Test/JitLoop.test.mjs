@@ -151,4 +151,34 @@ for(const left of [1,2]) {
   const state=State();Start(changed,0,{1:left,3:start});
   for(let i=0;i<3;i++)ex.Step();assert.deepEqual(state,State());count++;
 }
+// Forward branches whose target lies inside the block join there in one
+// wasm block. Random bodies, nested or crossing, in loops and straight runs,
+// must retire Step's exact count and leave its exact state.
+let joinSeed=0x5EED1;
+const JoinRand=n=>{joinSeed=(Math.imul(joinSeed,1664525)+1013904223)>>>0;return joinSeed%n;},
+  joinOps=[[0x48,0xFF,0xC0],[0x48,0x31,0xD8],[0x48,0x01,0xC3],[0x48,0x83,0xE0,0x5D],
+    [0x48,0x85,0xC0],[0x48,0x39,0xD8],[0x48,0xD1,0xE8],[0x48,0xFF,0xC3],[0x48,0x01,0x06],
+    [0x48,0x8B,0x3E],[0x48,0x0F,0xAF,0xC3]];
+function JoinBody()
+{
+  const ops=[],at=[],len=4+JoinRand(10);
+  for(let i=0;i<len;i++)ops.push(JoinRand(3)?joinOps[JoinRand(joinOps.length)]:null);
+  ops.push([0x48,0xFF,0xC1]);
+  let off=0;
+  for(const op of ops){at.push(off);off+=op?op.length:2;}
+  at.push(off);
+  return ops.flatMap((op,i)=>op??[0x70+JoinRand(16),at[i+1+JoinRand(ops.length-i)]-at[i+1]]);
+}
+for(let n=0;n<600;n++) {
+  const body=JoinBody(),code=n&1?[...body,0x90]:Loop(body),
+    regs={0:JoinRand(256)-128,3:JoinRand(256),6:data};
+  const limit=JoinRand(40);
+  Start(code,limit,regs);let want=0;
+  while(dv.getBigUint64(a[3],true)!==BigInt(start+code.length)&&want<100000){ex.Step();want++;}
+  Start(code,limit,regs);jit.jitReset();assert.ok(jit.jitCompile(start)>0);
+  const ran=jit.jitRun(start),got=State();
+  if(n&1||want<1000)assert.ok(ran<=want,"a joined block never runs past Step");
+  Start(code,limit,regs);for(let i=0;i<ran;i++)ex.Step();
+  assert.deepEqual(got,State(),`joined block ${Buffer.from(code).toString("hex")} after ${ran}`);count++;
+}
 console.log(`${count} loop checks: exact exits, device dispatch budgets, iteration caps, memory, code rewriting, and fallback.`);

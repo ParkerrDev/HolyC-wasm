@@ -195,7 +195,7 @@ export function JitInclude(root,name) {
   const decls=[...common,...entries];
   return [false,true].map(shared=>{
     const {bytes,warnings}=compile({kind:"Program",decls,items:decls},{noPrelude:true,lenient:false,
-      memory:{imported:true,initial:1,maximum:shared?8192:null,shared},tableMinimum:65536,
+      memory:{imported:true,initial:1,maximum:shared?8192:null,shared},tableMinimum:262144,
       exports:["JitChainForget",...entries.map(fn=>fn.name)]});
     if (warnings.length) throw Error(warnings.join("\n"));
     return "U8 jit_chain"+(shared?"_shared":"")+"["+bytes.length+"]={"+bytes.join(",")+"};";
