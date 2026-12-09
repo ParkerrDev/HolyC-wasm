@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as jit from '../Jit.js';
 
-const REG=16,FLAGS=144,RIP=152,BASE=256,PC=4096;
+const REG=16,FLAGS=144,RIP=152,BASE=256,PC=4096,ALIAS=0x1653D4; //ALIAS hashes to PC's slot.
 function Owner(shared=false) {
   const memory=new WebAssembly.Memory(shared?{initial:32,maximum:32,shared:true}:{initial:32}),
     view=new DataView(memory.buffer);
@@ -159,7 +159,7 @@ for (const shared of [false,true]) {
 //must rearm that slot without writing over the adjacent page or a new owner.
 for (const shared of [false,true]) {
   const owner=Owner(shared),data=new Uint8Array(owner.memory.buffer),view=owner.view,
-    hash=pc=>Number(BigInt.asUintN(32,BigInt(pc)*0x9E3779B1n)),alias=0x1653D4,
+    hash=pc=>Number(BigInt.asUintN(32,BigInt(pc)*0x9E3779B1n)),alias=ALIAS,
     entry=tables+(hash(PC)>>>14)*4,bound=66;
   assert.equal(hash(alias)>>>14,hash(PC)>>>14,'The alias shares the packed slot.');
   const imports=jit.jitImports(()=>({}));
@@ -226,7 +226,7 @@ for (const shared of [false,true]) {
   view.setBigUint64(RIP,BigInt(PC),true);
   assert.equal(ap.jitCompile(PC),2);
   assert.equal(ap.jitApRun(BigInt(PC),1n),0n,'A block cannot overdraw the AP budget.');
-  const alias=PC^(1<<16)^1;
+  const alias=ALIAS;
   data.set([0xF4],BASE+alias);
   view.setBigUint64(RIP,BigInt(alias),true);
   for (let n=0;n<4;n++) assert.equal(ap.jitApRun(BigInt(alias),2n),0n);
