@@ -40,7 +40,7 @@ I64 AtomicHalted() {return halted;}
   host.env.mem=mem;
   const {instance}=await WebAssembly.instantiate(compiled.bytes,{env:host.env});
   host.attach(instance);instance.exports.__rt_init();instance.exports.InitMem(65536n);
-  const base=Number(instance.exports.RamBase()),u8=new Uint8Array(mem.buffer),dv=new DataView(mem.buffer),
+  const base=Number(instance.exports.GuestInfo(18n)),u8=new Uint8Array(mem.buffer),dv=new DataView(mem.buffer),
     workers=[0,1,2,3].map(id=>new Worker(new URL(import.meta.url),{workerData:{bytes:compiled.bytes,mem,id}}));
   function Wait(worker,message) {
     return new Promise((resolve,reject)=>{

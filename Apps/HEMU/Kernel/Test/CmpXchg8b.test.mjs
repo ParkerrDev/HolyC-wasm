@@ -20,7 +20,7 @@ U64 CmpProbe(I64 n)
 assert.deepEqual(compiled.warnings,[]);
 const host=createHemuHost(),{instance}=await WebAssembly.instantiate(compiled.bytes,{env:host.env}),ex=instance.exports;
 host.attach(instance);ex.__rt_init();ex.InitMem(65536n);
-const base=Number(ex.RamBase()),mem=new Uint8Array(ex.memory.buffer),Probe=n=>BigInt.asUintN(64,ex.CmpProbe(BigInt(n)));
+const base=Number(ex.GuestInfo(18n)),mem=new Uint8Array(ex.memory.buffer),Probe=n=>BigInt.asUintN(64,ex.CmpProbe(BigInt(n)));
 let checks=0;
 for(const row of OpcodeOracle("CmpXchg8b")) {
   const [lock,...words]=row.split(" "),values=words.map(w=>BigInt("0x"+w)),args=values.slice(0,6),expected=values.slice(6);

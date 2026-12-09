@@ -56,7 +56,7 @@ function ProbeRd()
   //Frame callbacks run inside the BSP lease. Other host events must not add an unregistered RAM reader.
   if(bus_ctrl&&!(Atomics.load(bus_ctrl,13)&1))
     return {t:performance.now(),work:work_ms,mains:mains};
-  if (!g_base) g_base=Number(ex.RamBase());
+  if (!g_base) g_base=Number(ex.RamBase?.()??ex.GuestInfo(18n));
   let dv=MemDv();
   if (!syms && probe_tries<20 && g_base) {
     probe_tries++;
@@ -109,7 +109,7 @@ function MsgIn(m)
     }
     parentPort.postMessage({cmd:"__peek",probe:ProbeRd(),
       fault:ex.CpuFault?String(ex.CpuFault(0n)):null,faultPc:ex.CpuFault?String(ex.CpuFault(1n)):null,
-      cpu:Array.from({length:17},(_,i)=>String(ex.GuestInfo(BigInt(i)))),
+      cpu:Array.from({length:19},(_,i)=>String(ex.GuestInfo(BigInt(i)))),
       ranges:(m.ranges||[]).map(([addr,len])=>new Uint8Array(ex.memory.buffer,addr,len).slice())});
     return;
   }

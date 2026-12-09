@@ -54,7 +54,7 @@ assert.deepEqual(c.warnings,[]);
 host.env.__cmp_write=(addr,size,value)=>{if(running)writes.push([BigInt.asUintN(64,addr),size,BigInt.asUintN(64,value)]);};
 const {instance}=await WebAssembly.instantiate(c.bytes,{env:host.env}),ex=instance.exports;
 host.attach(instance);ex.__rt_init();ex.InitMem(65536n);
-const mem=new Uint8Array(ex.memory.buffer),dv=new DataView(mem.buffer),base=Number(ex.RamBase()),
+const mem=new Uint8Array(ex.memory.buffer),dv=new DataView(mem.buffer),base=Number(ex.GuestInfo(18n)),
   at=Array.from({length:7},(_,i)=>Number(ex.CmpWriteAddr(BigInt(i)))),
   Get=p=>dv.getBigUint64(p,true),Put=(p,v)=>dv.setBigUint64(p,BigInt.asUintN(64,v),true);
 jit.jitState(at[0],at[1],at[2],base,ex.memory,ex.RdMem,ex.WrMem);

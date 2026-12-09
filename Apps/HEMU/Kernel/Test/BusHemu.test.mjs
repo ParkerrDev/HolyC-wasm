@@ -30,7 +30,7 @@ if(!isMainThread) {
       if(m.kind==="init") {ex.__rt_init();ex.InitMem(65536n);}
       else if(m.kind==="reset")ex.BusPrep();
       else if(m.kind==="prepare") {
-        base=Number(ex.RamBase());
+        base=Number(ex.GuestInfo(18n));
         gx=createGuestExec({inst,gBase:base,access:bus.Access});
         unsafeGx=createGuestExec({inst:raw,gBase:base});
         jit.jitReset();

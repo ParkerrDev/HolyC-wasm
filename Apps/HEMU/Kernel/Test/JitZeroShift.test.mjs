@@ -21,7 +21,7 @@ for(const sharedMemory of [false,true]) {
   if(sharedMemory)host.env.mem=new WebAssembly.Memory({initial:1024,maximum:8192,shared:true});
   const {instance}=await WebAssembly.instantiate(built.bytes,{env:host.env}),ex=instance.exports;
   host.attach(instance);ex.__rt_init();ex.InitMem(BigInt(SIZE));
-  const bytes=new Uint8Array(ex.memory.buffer),view=new DataView(bytes.buffer),base=Number(ex.RamBase()),
+  const bytes=new Uint8Array(ex.memory.buffer),view=new DataView(bytes.buffer),base=Number(ex.GuestInfo(18n)),
     a=Array.from({length:8},(_,i)=>Number(ex.ShiftAddr(BigInt(i)))),
     put=(p,v)=>view.setBigUint64(p,BigInt.asUintN(64,BigInt(v)),true),get=p=>view.getBigUint64(p,true);
   let reads=[],writes=[];

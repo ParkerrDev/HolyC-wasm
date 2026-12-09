@@ -55,7 +55,7 @@ U64 IdAddr(I64 n)
   const {instance}=await WebAssembly.instantiate(c.bytes,{env:host.env}),ex=instance.exports;
   host.attach(instance);ex.__rt_init();ex.InitMem(65536n);
   const bytes=new Uint8Array(ex.memory.buffer),view=new DataView(bytes.buffer),
-    base=Number(ex.RamBase()),get=p=>view.getBigUint64(p,true);
+    base=Number(ex.GuestInfo(18n)),get=p=>view.getBigUint64(p,true);
   for(let cores=1;cores<=(smp?4:1);cores++)for(let core=0;core<cores;core++) {
     ex.__core.value=BigInt(core);
     const [regs,flags,rip,halted]=[0,1,2,3].map(n=>Number(ex.IdAddr(BigInt(n))));

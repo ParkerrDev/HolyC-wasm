@@ -64,7 +64,7 @@ U64 Cmp16Addr(I64 n)
   };
   const {instance}=await WebAssembly.instantiate(c.bytes,{env:host.env}),ex=(bus?bus.Guard(instance):instance).exports;
   host.attach(instance);ex.__rt_init();ex.InitMem(65536n);
-  const mem=new Uint8Array(ex.memory.buffer),view=new DataView(mem.buffer),base=Number(ex.RamBase()),
+  const mem=new Uint8Array(ex.memory.buffer),view=new DataView(mem.buffer),base=Number(ex.GuestInfo(18n)),
     at=Array.from({length:8},(_,i)=>Number(ex.Cmp16Addr(BigInt(i)))),
     Get=p=>view.getBigUint64(p,true),Put=(p,v)=>view.setBigUint64(p,BigInt.asUintN(64,v),true);
   jit.jitState(at[0],at[1],at[2],base,ex.memory,ex.RdMem,ex.WrMem);

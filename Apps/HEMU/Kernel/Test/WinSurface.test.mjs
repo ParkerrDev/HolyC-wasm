@@ -60,7 +60,7 @@ async function Machine(code,{allow=true,jitted=false,flags=0}={})
   ex.__rt_init();ex.InitMem(400000n);ex.SurfaceInit(BigInt(flags),4096n);
   function Put(bytes,at=4096)
   {
-    new Uint8Array(ex.memory.buffer,Number(ex.RamBase())+at,bytes.length).set(bytes);
+    new Uint8Array(ex.memory.buffer,Number(ex.GuestInfo(18n))+at,bytes.length).set(bytes);
   }
   Put(code);
   return {ex,Put,Trace:function () {return {locks,unlocks,locked};}};
@@ -110,8 +110,8 @@ for (const pending of [false,true]) {
   }
   m.ex.GuestCallPost(4096n,0n,0n,1000n);
   if (pending) m.ex.Run(16n);
-  assert.equal(m.ex.GuestCallState(),3n);
-  assert.equal(m.ex.GuestCallRes(),0n,"injected guest calls cannot hold the capture barrier");
+  assert.equal(m.ex.GuestInfo(9n),3n);
+  assert.equal(m.ex.GuestCallAck(),0n,"injected guest calls cannot hold the capture barrier");
   assert.deepEqual(m.Trace(),{locks:0,unlocks:0,locked:false});
 }
 for (const jitted of [false,true]) {

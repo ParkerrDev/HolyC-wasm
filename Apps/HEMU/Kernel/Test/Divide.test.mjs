@@ -62,7 +62,7 @@ U64 DivAddr(I64 i)
 assert.deepEqual(c.warnings,[]);
 const host=createHemuHost(),{instance}=await WebAssembly.instantiate(c.bytes,{env:host.env}),ex=instance.exports;
 host.attach(instance);ex.__rt_init();ex.InitMem(65536n);
-const base=Number(ex.RamBase()),bytes=new Uint8Array(ex.memory.buffer),dv=new DataView(bytes.buffer),
+const base=Number(ex.GuestInfo(18n)),bytes=new Uint8Array(ex.memory.buffer),dv=new DataView(bytes.buffer),
   a=Array.from({length:12},(_,i)=>Number(ex.DivAddr(BigInt(i)))),
   Get=addr=>dv.getBigUint64(addr,true),Put=(addr,value)=>dv.setBigUint64(addr,BigInt.asUintN(64,BigInt(value)),true),
   Code=(size,sign)=>[...(size===2?[0x66]:size===8?[0x48]:[]),size===1?0xF6:0xF7,0xF1+sign*8],
