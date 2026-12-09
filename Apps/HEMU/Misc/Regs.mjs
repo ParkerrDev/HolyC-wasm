@@ -64,19 +64,26 @@ export function RegsSource(capture)
     for (let i=0;i<16;i+=4)
       lines.push("  "+c.regs.slice(i,i+4).join(",")+",");
   lines[lines.length-1]=lines.at(-1).slice(0,-1)+"};";
-  lines.push("","U0 SetSnapRegs()","{",`  g_ncore=${cores.length};`);
+  lines.push("","U0 SetSnapRegs()","{");
   cores.forEach((c,k)=>{
-    lines.push(`  SnapCoreSet(${k},snap_regs+${k*16},${c.rip},${c.rfl},${c.fs.base},${c.gs.base},`,
-      `\t${c.cw},${c.sw},${c.top});`);
+    const cpu=`  g_cpu_st[${k}].f_`;
+    lines.push(`  SnapCoreSet(${k},snap_regs+${k*16},${c.fs.base},${c.gs.base},${c.sw});`);
+    //SnapInit holds the stock captures' values. Others are set after it.
+    for (const [field,value,dft] of [["rip",c.rip,"0xCC3A"],["rfl",c.rfl,"0x246"],
+        ["x87_cw",c.cw,"0x37F"],["fsp",String(c.top),"0"]])
+      if (value!==dft) lines.push(`${cpu}${field}=${value};`);
     c.xmm.forEach(({lo,hi},i)=>{
-      if (BigInt(lo)) lines.push(`  g_cpu_st[${k}].f_xmm[0][${i}]=${lo};`);
-      if (BigInt(hi)) lines.push(`  g_cpu_st[${k}].f_xmm[1][${i}]=${hi};`);
+      if (BigInt(lo)) lines.push(`${cpu}xmm[0][${i}]=${lo};`);
+      if (BigInt(hi)) lines.push(`${cpu}xmm[1][${i}]=${hi};`);
     });
   });
   const c=cores[0];
-  lines.push(`  cr0=${c.cr0};cr3=${c.cr3};cr4=${c.cr4};msr_efer=${c.efer};`,
-    `  gdtr_base=${c.gdt.base};gdtr_limit=${c.gdt.limit};`,
-    `  idtr_base=${c.idt.base};idtr_limit=${c.idt.limit};`,
-    `  g_cs=${c.cs.selector};g_ss=${c.ss.selector};`,"  SnapDevSet;","}","");
+  lines.push(`  SnapDevSet(${cores.length});`);
+  for (const [name,value,dft] of [["cr0",c.cr0,"0x80000031"],["cr3",c.cr3,"0x10B000"],
+      ["cr4",c.cr4,"0xB0"],["msr_efer",c.efer,"0x500"],["gdtr_base",c.gdt.base,"0x8020"],
+      ["gdtr_limit",c.gdt.limit,"0x107F"],["idtr_base",c.idt.base,"0x15E82C28"],
+      ["idtr_limit",c.idt.limit,"0xFFF"],["g_cs",c.cs.selector,"0x40"],["g_ss",c.ss.selector,"0x60"]])
+    if (value!==dft) lines.push(`  ${name}=${value};`);
+  lines.push("}","");
   return lines.join("\n");
 }
