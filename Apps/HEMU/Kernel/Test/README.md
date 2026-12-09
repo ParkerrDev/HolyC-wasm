@@ -223,9 +223,9 @@ explicitly unsupported, without architectural exception delivery for those
 cases. The bounded behavior follows Intel's [locked operation
 contract](https://cdrdv2-public.intel.com/835754/253668-sdm-vol-3a.pdf).
 
-`Bit.test.mjs` compares 2,112 bit-string operations (264 compiled) with exact
-x86 opcodes: signed register offsets and width-masked encoded immediates,
-including neighboring bytes and defined CF/ZF. It uses `OpcodeOracle.mjs` to
+`Bit.test.mjs` compares 2,112 bit-string operations (768 compiled, register and
+immediate offsets alike) with exact x86 opcodes: signed register offsets and
+width-masked encoded immediates, including neighboring bytes and defined CF/ZF. It uses `OpcodeOracle.mjs` to
 record source-hashed native fixtures with CPU/compiler metadata; add `--record`
 on x86-64 to regenerate them. Reserved forms must
 retain faults without writing operands.
