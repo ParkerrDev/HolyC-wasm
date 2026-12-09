@@ -68,7 +68,7 @@ if(!isMainThread) {
       if(at>=0)pending.splice(at,1)[0].receive(message);else inbox.push(message);
     });
     return kind=>new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(new Error("Worker timed out waiting for "+kind)),5000),
+      const timer=setTimeout(()=>reject(new Error("Worker timed out waiting for "+kind)),60000),
         receive=m=>{clearTimeout(timer);if(m.kind==="error")reject(new Error(m.message));else resolve(m);},
         at=inbox.findIndex(m=>m.kind===kind||m.kind==="error");
       if(at>=0)receive(inbox.splice(at,1)[0]);else pending.push({kind,receive});

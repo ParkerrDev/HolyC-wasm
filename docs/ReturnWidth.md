@@ -15,8 +15,7 @@ Return lowering now converts an integer result to the full integer register
 width. Ordinary load/store lowering decides memory width. F64/void and pointer
 return lowering retain their existing paths.
 
-`npm run test:return-width` compares 643 original V5.03 decisions in normal and
-NOFOLD modes. The generated matrix covers all eight signed/unsigned primitive
+`npm run test:return-width` compares 643 original V5.03 decisions. The generated matrix covers all eight signed/unsigned primitive
 integer types plus Bool, direct values, register and noreg locals, static/global
 memory, postfix casts of registers and memory, relay and indirect calls,
 constant returns, memory locals under try/catch, caller assignment/arithmetic,
