@@ -132,4 +132,105 @@ for (const shared of [false,true]) {
   assert.equal(view.getBigInt64(REG,true),1n);
   count++;
 }
+//Dispatch runs directly against guest memory. Only the emulated instructions may write it.
+for (const shared of [false,true]) {
+  const owner=Owner(shared),data=new Uint8Array(owner.memory.buffer),other=PC+64;
+  data.set([0x90,0xF4],BASE+PC);data.set([0x90,0x90,0xF4],BASE+other);
+  data[fast]=data[gate+PC]=1;
+  Attach(owner);
+  jit.jitChain(tables,counts,fast,gate,()=>{
+    owner.view.setBigUint64(RIP,BigInt(other),true);
+    return 0n;
+  });
+  for (const [pc,n] of [[PC,1],[other,2]]) {
+    assert.equal(jit.jitCompile(pc),n);
+    owner.view.setBigUint64(tables+pc*8,BigInt(pc),true);
+    owner.view.setBigUint64(counts+pc*8,BigInt(n),true);
+  }
+  const expected=data.slice(),view=new DataView(expected.buffer);
+  assert.equal(jit.jitDispatch(-0x80000000),0);
+  assert.deepEqual(data,expected);
+  assert.equal(jit.jitDispatch(2),2,'A refused render resumes at the live RIP.');
+  view.setBigUint64(RIP,BigInt(other+2),true);
+  assert.deepEqual(data,expected,'The dispatcher must not put its own stack in guest RAM.');
+  count++;
+}
+//The current engine owns a four-byte slot for each folded PC. A changed block
+//must rearm that slot without writing over the adjacent page or a new owner.
+for (const shared of [false,true]) {
+  const owner=Owner(shared),data=new Uint8Array(owner.memory.buffer),view=owner.view,
+    alias=PC^0x10001,entry=tables+slot*4,bound=66;
+  const imports=jit.jitImports(()=>({}));
+  Attach(owner);imports.__jit_slots(BigInt(tables),0n,0n);
+  data.set([0x90,0xF4],BASE+PC);
+  data.set([0x90,0x90,0xF4],BASE+alias);
+  assert.equal(jit.jitCompile(PC),1);
+  view.setUint16(entry,PC>>>16,true);view.setUint16(entry+2,bound+1,true);
+  assert.equal(jit.jitDispatch(1),1);
+  view.setBigUint64(RIP,BigInt(alias),true);
+  assert.equal(jit.jitDispatch(2),0,'Aliased packed slot checks upper PC bits.');
+  data[BASE+PC]=0xF4;
+  view.setUint16(entry,alias>>>16,true);view.setUint16(entry+2,bound+2,true);
+  assert.equal(jit.jitRun(PC),0);
+  assert.equal(view.getUint16(entry+2,true),bound+2,'Old block cannot reset the new owner.');
+  assert.equal(jit.jitCompile(alias),2);
+  data[BASE+alias]=0xF4;
+  const expected=data.slice();
+  new DataView(expected.buffer).setUint16(entry+2,bound-1,true);
+  assert.equal(jit.jitDispatch(2),0);
+  assert.deepEqual(data,expected,'Invalidating a packed block changes only its warm count.');
+  count++;
+}
+//A truncated instruction can become executable when the owner's memory grows.
+{
+  const mem=new WebAssembly.Memory({initial:3,maximum:4}),pc=mem.buffer.byteLength-BASE-1;
+  new Uint8Array(mem.buffer)[BASE+pc]=0xB8;
+  jit.jitState(REG,FLAGS,RIP,BASE,mem,()=>0n,()=>{});
+  assert.equal(jit.jitCompile(pc),0);
+  mem.grow(1);
+  new Uint8Array(mem.buffer).set([7,0,0,0,0xF4],BASE+pc+1);
+  assert.equal(jit.jitCompile(pc),1);
+  assert.equal(jit.jitRun(pc),1);
+  assert.equal(new DataView(mem.buffer).getBigUint64(REG,true),7n);
+  count++;
+}
+//RET occupies the last byte. The other opcodes still need an operand or opcode byte.
+for (const [opcode,expected] of [[0xC3,1],[0x0F,0],[0xF7,0],[0xC2,0]]) {
+  const owner=Owner(),bytes=new Uint8Array(owner.memory.buffer);
+  bytes[bytes.length-1]=opcode;
+  Attach(owner);
+  assert.equal(jit.jitCompile(bytes.length-BASE-1),expected);
+  count++;
+}
+//The embedded engine calls __ap_run(pc,budget) with two i64 values.
+for (const shared of [false,true]) {
+  const owner=Owner(shared),view=owner.view,data=new Uint8Array(owner.memory.buffer);
+  data.set([0xFB,0x48,0xFF,0xC0,0xF4],BASE+PC); //STI, INC RAX, HLT.
+  ap.jitState(REG,FLAGS,RIP,BASE,owner.memory,()=>0n,()=>{});
+  ap.jitChain(0,0);
+  assert.equal(ap.jitApRun(BigInt(PC),1n),0n);
+  assert.equal(ap.jitApRun(BigInt(PC),1n),0n);
+  assert.equal(ap.jitInspect(PC).cached,false);
+  assert.equal(ap.jitApRun(BigInt(PC),1n),1n,'Third visit compiles the AP block.');
+  assert.equal(view.getBigInt64(RIP,true),BigInt(PC+1));
+  assert.equal(ap.jitCompile(PC+1),1);
+  view.setBigUint64(RIP,BigInt(PC),true);
+  assert.equal(ap.jitApRun(BigInt(PC),-2n),1n,'Yield after STI for a pending interrupt.');
+  assert.equal(view.getBigInt64(REG,true),0n);
+  view.setBigUint64(RIP,BigInt(PC),true);
+  assert.equal(ap.jitApRun(BigInt(PC),2n),2n);
+  assert.equal(view.getBigInt64(REG,true),1n);
+  data.set([0x90,0x90,0xF4],BASE+PC);
+  view.setBigUint64(RIP,BigInt(PC),true);
+  assert.equal(ap.jitCompile(PC),2);
+  assert.equal(ap.jitApRun(BigInt(PC),1n),0n,'A block cannot overdraw the AP budget.');
+  const alias=PC^(1<<16)^1;
+  data.set([0xF4],BASE+alias);
+  view.setBigUint64(RIP,BigInt(alias),true);
+  for (let n=0;n<4;n++) assert.equal(ap.jitApRun(BigInt(alias),2n),0n);
+  assert.equal(ap.jitInspect(alias).failed,true,'Remember an untranslatable AP entry.');
+  view.setBigUint64(RIP,BigInt(PC),true);
+  assert.equal(ap.jitDispatch(2),0,'An aliased slot cannot run the evicted block.');
+  count++;
+}
 console.log(`${count} JIT ownership cases preserve memory, private AP caches, live modes and optional CPU bindings.`);

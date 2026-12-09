@@ -2,10 +2,8 @@ const url=new URL("./JitCore.wasm",import.meta.url),module=typeof process!="unde
   new WebAssembly.Module(await (await import("node:fs/promises")).readFile(url)):
   await WebAssembly.compileStreaming(fetch(url));
 
-let core,config,input,output,memory,bytes,read,write,table,dispatch,render;
-const blocks=new Map(),functions=new Array(65536).fill(null),
-  addresses=new Int32Array(65536).fill(-1),
-  budget=new WebAssembly.Global({value:"i64",mutable:true},0x7FFFFFFFn);
+let core,config,input,output,memory,bytes,guestBase,saved,read,write,table,dispatch,forget,render;
+const blocks=new Map(),chainModules=[],noRender=()=>0n;
 
 function Core()
 {
@@ -14,13 +12,25 @@ function Core()
     __rt_init_failed:function () {throw Error("HolyC JIT initialization failed");}
   }}).exports;
   core.__main();
-  config=new BigInt64Array(core.memory.buffer,Number(core.JitConfig()),24);
-  input=Number(core.JitInput());output=Number(core.JitOutput());
+  config=new DataView(core.memory.buffer,Number(core.JitConfig()),24*8);
+  input=new Uint8Array(core.memory.buffer,Number(core.JitInput()),8192);
+  output=Number(core.JitOutput());saved=new Uint8Array(core.memory.buffer,output,8192);
 }
 
-function Slot(pc)
+function GetConfig(i) {return config.getBigInt64(i*8,true);}
+function SetConfig(i,...values) {
+  for (const value of values) config.setBigInt64(i++*8,BigInt(value),true);
+}
+function Clear(view) {
+  new Uint8Array(view.buffer,view.byteOffset,view.byteLength).fill(0);
+}
+
+function GuestBytes()
 {
-  return (pc^(pc>>>16))&65535;
+  if (bytes?.buffer!==memory.buffer) {
+    bytes=new Uint8Array(memory.buffer);
+  }
+  return bytes;
 }
 
 export function jitImports(getExports)
@@ -33,8 +43,9 @@ export function jitImports(getExports)
     },
     __jit_compile:pc=>BigInt(jitCompile(Number(pc))),
     __jit_run:pc=>BigInt(jitRun(Number(pc))),
-    __jit_dispatch:count=>BigInt(jitDispatch(Number(count))),
+    __jit_dispatch:Dispatch,
     __jit_x87:jitX87,
+    __jit_slots:(slots,fast,gate)=>SetChain(slots,0n,fast,gate,getExports().RenderTry),
     __jit_chain:(pcs,counts,fast=0,gate=0)=>
       jitChain(pcs,counts,fast,gate,getExports().RenderTry),
     __jit_seg:jitSeg
@@ -43,145 +54,156 @@ export function jitImports(getExports)
 
 export function jitState(reg,flags,pc,base,mem,rd,wr)
 {
-  Core();jitReset();config.fill(0n);
-  config.set([BigInt(reg),BigInt(flags),BigInt(pc),BigInt(base)]);
-  config[13]=BigInt(typeof SharedArrayBuffer!=="undefined" &&
+  Core();jitReset();Clear(config);
+  SetConfig(0,reg,flags,pc,base);
+  SetConfig(13,typeof SharedArrayBuffer!=="undefined" &&
     mem.buffer instanceof SharedArrayBuffer);
-  memory=mem;bytes=new Uint8Array(mem.buffer);read=rd;write=wr;
-  table=dispatch=render=null;
+  memory=mem;guestBase=Number(base);GuestBytes();read=rd;write=wr;
+  table=dispatch=forget=render=null;
 }
 
 export function jitSeg(fs=0,gs=0,tsc=0,cw=0,xlo=0,xhi=0)
 {
-  Core();config.set([fs,gs,tsc,cw,xlo,xhi].map(BigInt),4);
+  Core();SetConfig(4,fs,gs,tsc,cw,xlo,xhi);
 }
 
 export function jitX87(fpr=0,fsp=0,sw=0)
 {
-  Core();config.set([fpr,fsp,sw].map(BigInt),10);
+  Core();SetConfig(10,fpr,fsp,sw);
 }
 
 export function jitReset()
 {
   table=dispatch=null;
-  blocks.clear();functions.fill(null);addresses.fill(-1);
+  blocks.clear();core?.JitReset();
 }
 
 export function jitInspect(pc)
 {
   const block=blocks.get(pc);
   return {cached:!!block,failed:!!block&&!block.fn,
-    ninstr:block?block.ninstr:-1,slotRip:addresses[Slot(pc)]};
+    ninstr:block?block.ninstr:-1,slotRip:core?Number(core.JitSlotRip(BigInt(pc))):-1};
 }
 
-function Install(length)
+function Compiled(length)
 {
-  return new WebAssembly.Instance(new WebAssembly.Module(
-    new Uint8Array(core.memory.buffer,output,Number(length))),
+  return new WebAssembly.Module(new Uint8Array(core.memory.buffer,output,Number(length)));
+}
+
+function Install(module)
+{
+  return new WebAssembly.Instance(module,
     {env:{mem:memory,RdMem:read,WrMem:write,CodeChanged:CodeChanged,
-      budget,RenderTry:render}}).exports;
+      RenderTry:render||noRender,JitBlockCnt:core.JitBlockCnt,BlockBind:core.JitBlockBind,X86DivHigh:core.X86DivHigh}}).exports;
 }
 
 export function jitChain(pcs,counts,fast=0,gate=0,renderTry=null)
 {
-  Core();config.set([pcs,counts,fast,gate].map(BigInt),14);
-  render=renderTry;config[18]=BigInt(!!(fast&&gate&&render));
-  table=dispatch=null;
-  if (!config[2]||!config[14]||!memory) return;
-  const length=core.JitDispatch();
-  if (!length) throw Error("HolyC JIT dispatcher exceeded its output buffer");
-  const ex=Install(length);table=ex.tbl;dispatch=ex.dispatch;
+  SetChain(pcs&&counts?pcs:0n,pcs&&counts?counts:0n,fast,gate,renderTry);
 }
 
-function CodeMatches(pc,code)
+function SetChain(pcs,counts,fast,gate,renderTry)
 {
-  if (bytes.buffer!==memory.buffer) bytes=new Uint8Array(memory.buffer);
-  const start=Number(config[3])+pc;
-  for (let i=0;i<code.length;i++) if (bytes[start+i]!==code[i]) return false;
-  return true;
+  Core();render=renderTry;SetConfig(14,pcs,counts,fast,gate,!!(fast&&gate&&render));
+  SetDispatcher();
+}
+
+function SetDispatcher(privateSlots=false)
+{
+  table=dispatch=null;
+  if (!GetConfig(2)||!memory) return;
+  const shared=Number(GetConfig(13));
+  if (!chainModules[shared]) chainModules[shared]=Compiled(core.JitDispatch());
+  const ex=Install(chainModules[shared]);table=ex.__functions;
+  forget=ex.JitChainForget.bind(null,GetConfig(14),GetConfig(15));
+  const layout=privateSlots||!GetConfig(14)?"Private":GetConfig(15)?"Legacy":"Packed";
+  dispatch=ex["Jit"+layout+(GetConfig(18)?"Render":"")].bind(null,
+    GetConfig(2),GetConfig(14),GetConfig(15),GetConfig(16),GetConfig(17));
+  for (const [pc,block] of blocks) if (block.fn) {
+    const slot=Number(core.JitBoundSlot(BigInt(pc),0n));
+    if (slot>=0) table.set(slot,block.fn);
+  }
 }
 
 function CodeChanged(pc)
 {
-  pc=Number(pc);blocks.delete(pc);
-  const slot=Slot(pc);
-  if (addresses[slot]===pc) {
-    functions[slot]=null;addresses[slot]=-1;
-    if (table) table.set(slot,null);
-  }
-  if (config[14]&&config[15]) {
-    const view=new DataView(memory.buffer);
-    if (Number(view.getBigUint64(Number(config[14])+slot*8,true))===pc)
-      view.setBigInt64(Number(config[15])+slot*8,-1n,true);
-  }
+  forget?.(BigInt(pc));blocks.delete(Number(pc));
+  const slot=Number(core.JitBoundSlot(BigInt(pc),1n));
+  if (slot>=0 && table) table.set(slot,null);
 }
 
 function Bind(pc,block)
 {
-  const slot=Slot(pc);
-  functions[slot]=block.fn;addresses[slot]=pc;
-  if (table) table.set(slot,block.fn);
+  const slot=Number(core.JitBlockBind(BigInt(pc),BigInt(block.ninstr)));
+  if (slot>=0 && table) table.set(slot,block.fn);
+}
+
+function Rebind(pc,block)
+{
+  if (block.probe) {
+    const slot=block.probe();
+    if (slot>=0 && table) table.set(slot,block.fn);
+    return slot!==-2;
+  }
+  const start=guestBase+pc,size=block.bytes.length;
+  input.set(GuestBytes().subarray(start,start+size));saved.set(block.bytes);
+  if (!core.JitCodeMatches(BigInt(size))) return false;
+  Bind(pc,block);return true;
 }
 
 export function jitCompile(pc,noFprCache=false,noTopLoop=false)
 {
   const cached=blocks.get(pc);
-  if (cached&&CodeMatches(pc,cached.bytes)) {
-    if (cached.fn) Bind(pc,cached);
-    return cached.ninstr;
+  if (cached) {
+    if (Rebind(pc,cached)) return cached.ninstr;
+    CodeChanged(pc);
   }
-  if (cached) CodeChanged(pc);
-  if (bytes.buffer!==memory.buffer) bytes=new Uint8Array(memory.buffer);
-  const start=Number(config[3])+pc,count=Math.min(8192,bytes.length-start);
+  const guest=GuestBytes(),start=guestBase+pc;
+  const count=Math.min(input.length,guest.length-start);
   if (count<0) return 0;
-  new Uint8Array(core.memory.buffer,input,count).set(bytes.subarray(start,start+count));
+  input.set(guest.subarray(start,start+count));
   const length=core.JitBuild(BigInt(pc),BigInt(count),BigInt(noFprCache),
     BigInt(noTopLoop),BigInt(!!globalThis.__NOLOOP),BigInt(!!globalThis.__NOREP));
-  if (globalThis.__JITSTATS&&config[22]>=0n) {
-    const opcode=Number(config[22]),key=(opcode&256?"0F ":"")+(opcode&255).toString(16);
+  if (globalThis.__JITSTATS&&GetConfig(22)>=0n) {
+    const opcode=Number(GetConfig(22)),key=(opcode&256?"0F ":"")+(opcode&255).toString(16);
     globalThis.__JITSTATS[key]=(globalThis.__JITSTATS[key]||0)+1;
   }
-  let fn=null,ninstr=0,span=16;
+  let fn=null,probe=null,ninstr=0;
   if (length) {
     try {
-      fn=Install(length).run;ninstr=Number(config[21]);span=Number(config[20]);
+      ({run:fn,probe}=Install(Compiled(length)));ninstr=Number(GetConfig(21));
     } catch {
       //The interpreter resumes this address if the browser rejects a block.
     }
   }
-  const block={fn,ninstr,bytes:bytes.slice(start,start+span)};
-  blocks.set(pc,block);
-  if (fn) Bind(pc,block);
+  //Retain the bytes the emitter decoded. Another core can rewrite guest RAM during compilation.
+  const block={fn,ninstr,probe,bytes:fn?null:input.slice(0,Math.min(count,16))};
+  if (fn || !length && GetConfig(20)) blocks.set(pc,block);
+  Bind(pc,block);
   return ninstr;
 }
 
 export function jitRun(pc)
 {
-  budget.value=0x7FFFFFFFn;
   const block=blocks.get(pc);
-  return (block?.fn?.()||0)&0x3FFFFFFF;
+  return Number(block?.fn?.(0x7FFFFFFFn)||0)&0x3FFFFFFF;
+}
+
+function Dispatch(count)
+{
+  if (!dispatch&&memory) SetDispatcher(true);
+  return dispatch?dispatch(count):0n;
 }
 
 export function jitDispatch(count)
 {
-  if (dispatch) return dispatch(count);
-  if (!memory) return 0;
-  if (bytes.buffer!==memory.buffer) bytes=new Uint8Array(memory.buffer);
-  const pc=new Int32Array(memory.buffer,Number(config[2]),1),
-    stopOnIf=count<0,limit=Math.abs(count);
-  let ran=0;
-  while (ran<limit) {
-    const address=pc[0],slot=Slot(address);
-    if (config[16]&&config[17]&&bytes[Number(config[16])]&&
-        bytes[Number(config[17])+(address&65535)]&&render&&render()) ran++;
-    else {
-      const block=blocks.get(address),fn=functions[slot];
-      if (addresses[slot]!==address||!fn||block.ninstr>limit-ran) break;
-      budget.value=BigInt(limit-ran);
-      const value=fn(),done=value&0x3FFFFFFF;
-      ran+=done;
-      if (!done||stopOnIf&&value&0x40000000) break;
-    }
-  }
-  return ran;
+  return Number(Dispatch(BigInt(count|0)));
+}
+
+export function jitApRun(pc,budget)
+{
+  const state=core.JitBlockWarm(pc);
+  if (!state) return 0n;
+  if (state<0n) jitCompile(Number(pc));
+  return Dispatch(budget);
 }

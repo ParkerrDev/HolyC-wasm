@@ -8,7 +8,6 @@ U64 CodeProbe(U64 fn,I64 mode)
 {
   CCpuState saved;
   U64 res,stack,old;
-  I64 slot;
   MemCpy(&saved,&g_cpu_st[0],sizeof(CCpuState));
   stack=reg[4]-256;old=RdMem(stack,8);
   reg[0]=0;reg[4]=stack;rip=fn;rfl=0x202;halted=0;
@@ -20,11 +19,7 @@ U64 CodeProbe(U64 fn,I64 mode)
       code_steps++;
     }
   } else {
-    if (mode==1) {
-      slot=(fn^fn>>16)&0xFFFF;
-      g_jit_rip[slot]=fn;
-      g_jit_n[slot]=__jit_compile(fn);
-    }
+    if (mode==1) JitCacheCompile(fn);
     code_steps=__jit_dispatch(8);
   }
   res=reg[0];

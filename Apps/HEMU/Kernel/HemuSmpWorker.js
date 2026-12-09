@@ -26,7 +26,7 @@ async function RunAp({core,mem,ctrl:control,wasmBytes,heapAbi,busProtocol,requir
   if(requiredBusProtocol!==undefined&&requiredBusProtocol!==0&&
       (requiredBusProtocol!==BUS_VERSION||busProtocol!==requiredBusProtocol))
     throw new Error("Saved machine requires shared RAM protocol "+requiredBusProtocol);
-  const ctrl=new Int32Array(control),hot=new Map(),jit=await jitModule;
+  const ctrl=new Int32Array(control),jit=await jitModule;
   if(busProtocol!==undefined&&busProtocol!==BUS_VERSION)throw new Error("Unsupported shared bus protocol");
   const bus=busProtocol===BUS_VERSION?CoreBus(ctrl,core,sc?.ncore):null;
   let inst;
@@ -34,14 +34,7 @@ async function RunAp({core,mem,ctrl:control,wasmBytes,heapAbi,busProtocol,requir
   Object.assign(host.env,{
     mem,
     ...jit.jitImports(()=>inst.exports),
-    __ap_run:(rip,budget)=>{
-      const address=Number(rip);
-      if(!jit.jitInspect(address).cached){
-        const n=(hot.get(address)||0)+1;hot.set(address,n);
-        if(n<=2)return 0n;jit.jitCompile(address);
-      }
-      return BigInt(jit.jitDispatch(Number(budget)));
-    }
+    __ap_run:jit.jitApRun
   });
   if(bus)Object.assign(host.env,bus.Imports());
   const mod=await WebAssembly.compile(wasmBytes);

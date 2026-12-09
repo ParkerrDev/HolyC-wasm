@@ -22,8 +22,8 @@ U64 RigClock(I64 n)
   switch (n) {
     case 0: return tsc;
     case 1: return hpet_ctr;
-    case 2: return pic1_irr;
-    case 3: return pit_div;
+    case 2: return pic[0].irr;
+    case 3: return pit[0].divisor;
   }
   return 0;
 }

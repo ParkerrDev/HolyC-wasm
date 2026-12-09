@@ -40,7 +40,7 @@ function StringPut(value) {
   out[value.length]=0;return ptr;
 }
 function Disk(base,virtualSize,bits=0,l1=0,chunks=null,overlay=new Map()) {
-  const size=2**bits,offsets=new Map();
+  const size=2**bits,extent=bits?size:base?virtualSize:DISK_CHUNK,offsets=new Map();
   function Offset(pos) {
     const cluster=Math.floor(pos/size);
     let off=offsets.get(cluster);
@@ -51,12 +51,20 @@ function Disk(base,virtualSize,bits=0,l1=0,chunks=null,overlay=new Map()) {
     return off<0?-1:off+pos%size;
   }
   function Read(lba,count,dst,at) {
-    for(let i=0;i<count;i++) {
-      const pos=(lba+i)*512,changed=overlay.get(lba+i),off=changed?0:bits&&pos<virtualSize?Offset(pos):pos,
-        source=changed||base||chunks?.get(Math.floor(pos/DISK_CHUNK)),from=changed?0:base?off:pos%DISK_CHUNK;
-      if(source&&off>=0&&pos<virtualSize)dst.set(source.subarray(from,from+512),at+i*512);
-      else dst.fill(0,at+i*512,at+(i+1)*512);
+    const end=Math.min(lba+count,virtualSize/512),stop=at+count*512;
+    while(lba<end) {
+      const changed=overlay.get(lba);
+      if(changed) {dst.set(changed,at);lba++;at+=512;continue;}
+      const pos=lba*512,source=base||chunks.get(Math.floor(pos/DISK_CHUNK)),
+        from=bits?Offset(pos):base?pos:pos%DISK_CHUNK;
+      let n=Math.min(end-lba,(extent-pos%extent)/512);
+      if(overlay.size)
+        for(let i=1;i<n;i++)if(overlay.has(lba+i)){n=i;break;}
+      if(source&&from>=0)dst.set(source.subarray(from,from+n*512),at);
+      else dst.fill(0,at,at+n*512);
+      at+=n*512;lba+=n;
     }
+    if(at<stop)dst.fill(0,at,stop);
   }
   const disk={base,virtualSize,overlay,
     snapshot:()=>Disk(base,virtualSize,bits,l1,chunks,new Map(overlay)),

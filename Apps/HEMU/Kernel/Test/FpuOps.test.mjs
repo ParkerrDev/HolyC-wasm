@@ -8,7 +8,7 @@ const c=compileHemu({exports:["InitMem","OpsBegin","OpsState"],extraSource:`
 U0 OpsBegin(I64 op,I64 mod_rm,U64 flags,I64 top,F64 arg1,F64 arg2,I64 value,U64 sw)
 {
   rip=4096;halted=0;g_badop=0;rfl=flags;fsp=top;x87_sw=sw;x87_cw=0x37F;
-  FStset(0,arg1);FStset(1,arg2);reg[0]=8192;reg[3]=8192;
+  FPU_ST0=arg1;FPU_ST1=arg2;reg[0]=8192;reg[3]=8192;
   mem[4096]=op;mem[4097]=mod_rm;mem[4098]=0xF4;WrMem(8192,8,value);
 }
 U64 OpsState(I64 n)
@@ -18,7 +18,7 @@ U64 OpsState(I64 n)
     case 3:return &rip;case 4:return &fpr[0];case 5:return &fsp;
     case 6:return &x87_sw;case 7:return &x87_cw;
     case 8:return rfl;case 9:return fsp;case 10:return FSwGet;
-    case 11:return FStv(0)(U64);case 12:return halted;case 13:return g_badop;
+    case 11:return FPU_ST0(U64);case 12:return halted;case 13:return g_badop;
     case 14:return reg[0];case 15:return RdMem(8192,8);
   }
   return 0;
@@ -73,7 +73,9 @@ for(const useJit of [false,true])for(const row of rows) {
 for(const useJit of [false,true])for(const code of [[0xD9,0xD1],[0xDB,0xF8],[0xDF,0xE1],
   [0xDE,0xD8],[0xDD,0xF8],[0xD9,0x08],[0xDB,0x28],[0xDB,0x38],[0xDD,0x20],[0xD9,0x30],[0xD9,0xF5]]) {
   ex.OpsBegin(...code.map(BigInt),0xAD7n,3n,1.25,-3.5,0x1122334455667788n,0x4500n);
+  const start=output.length;
   Run(code,useJit);
+  assert.equal(output.slice(start),`BADOPX87 op=${(code[0]*256+code[1]).toString(16).toUpperCase()} rip=1002\n`);
   assert.equal(Get(12),2n,"unsupported encoding must stop");
   assert.equal(Get(13),BigInt(code[0]*256+code[1]),"report both opcode bytes");
   assert.equal(Get(11),0x3FF4000000000000n,"unsupported opcode cannot change ST0");

@@ -18,7 +18,7 @@ import {
   binResultType, typeName, UNION_MEMBERS,
 } from "./types.js";
 import {
-  HOST_IMPORTS, DATA_BASE, STACK_TOP, HEAP_BASE, MEM_INITIAL_PAGES,
+  HOST_IMPORTS, DATA_BASE, PAGE, STACK_TOP, HEAP_BASE, MEM_INITIAL_PAGES,
   MEM_MAX_PAGES, MS_ADDR, JUNK_ADDR,
   COLOR_NAMES, GR_WIDTH, GR_HEIGHT,
 } from "./abi.js";
@@ -141,7 +141,10 @@ class Codegen {
       this.imports[name] = { index: idx, sig };
     }
     // globals for stack pointer & heap pointer
-    this.spGlobal = this.m.addGlobal(VT.i64, true, new Func().i64_const(STACK_TOP));
+    //A fixed private memory must contain the shadow stack from its first call.
+    this.stackTop=!memory.imported && !shared && initial===maximum?
+      Math.min(STACK_TOP,initial*PAGE):STACK_TOP;
+    this.spGlobal = this.m.addGlobal(VT.i64, true, new Func().i64_const(this.stackTop));
     this.excGlobal = this.m.addGlobal(VT.i64, true, new Func().i64_const(0)); // thrown value
     this.coreGlobal = this.m.addGlobal(VT.i64, true, new Func().i64_const(0)); // SMP: per-instance core index, read via MyCore(); host sets it per worker (default 0)
 
@@ -199,8 +202,11 @@ class Codegen {
       if (linked.functions.has(key) || linked.globals.has(key)) throw error;
     this.genRtInit(initContext,linked);
 
-    if (this.functionAddresses.size || compiles) {
-      this.m.setTable(this.functionAddresses.size+1);
+    const tableMinimum=this.opts.tableMinimum??0;
+    if (!Number.isInteger(tableMinimum)||tableMinimum<0||tableMinimum>0xFFFFFFFF)
+      throw new CodegenError("Invalid WebAssembly function table minimum");
+    if (this.functionAddresses.size || compiles || tableMinimum) {
+      this.m.setTable(Math.max(tableMinimum,this.functionAddresses.size+1));
       for (const [index,address] of this.functionAddresses)
         if (linked.functions.has(index) && !this.forwardStubs.has(index)) {
           const entry=this.tableEntry(index);
@@ -246,7 +252,7 @@ class Codegen {
     }
 
     if (linked.interfaces.size) {
-      if (this.cursor>=STACK_TOP) throw new CodegenError("Task runtime data exceeds the root shadow stack");
+      if (this.cursor>=this.stackTop) throw new CodegenError("Task runtime data exceeds the root shadow stack");
       const limit=this.m.addGlobal(VT.i64,true,new Func().i64_const(this.cursor));
       this.m.exportGlobal("__stack_limit",limit);
       if (!compiles) this.m.exportGlobal("__exception",this.excGlobal);
@@ -262,6 +268,8 @@ class Codegen {
       linked.functions.add(start.index);
     }
     this.m.linkFunctions(linked.functions);
+    if (this.opts.onLinkedFunction)
+      for (const fn of this.m.funcs) this.opts.onLinkedFunction(fn);
     const bytes = this.m.emit();
     const globals=new Map([...this.globals].filter(([,g])=>!g.node?.internal));
     return { bytes, warnings: this.warnings, dataEnd: this.cursor, globals,
@@ -280,7 +288,7 @@ class Codegen {
     if (this.jit || !root || !linked.fields.has("CTask.stk") || !this.classes.has("CTask") || !this.classes.has("CTaskStk")) return;
     const fields=this.layoutClass("CTaskStk").fields,stk=this.alloc(fields.get("stk_base").offset,8);
     const head=new DataView(new ArrayBuffer(fields.get("stk_base").offset));
-    head.setBigInt64(fields.get("stk_size").offset,BigInt(STACK_TOP-this.cursor),true);
+    head.setBigInt64(fields.get("stk_size").offset,BigInt(this.stackTop-this.cursor),true);
     this.m.addData(stk,new Uint8Array(head.buffer));
     const at=new DataView(new ArrayBuffer(8));
     at.setBigInt64(0,BigInt(stk),true);

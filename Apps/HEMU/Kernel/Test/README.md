@@ -673,8 +673,8 @@ this fixture by returning zero. Only the two output gate bits are modeled;
 refresh-clock bit4 and PIT channel2 output bit5 are not yet represented.
 [QEMU's speaker implementation](https://github.com/qemu/qemu/blob/v11.1.0/hw/audio/pcspk.c)
 also distinguishes the gate and data latch from those changing status bits.
-The existing Boolean spk_on remains the tone-enabled state, while spk_ctrl
-preserves both gates. Reset clears both, and one/four-core full-save tests
+The speaker sounds when both gate bits are set. Reset clears both bits,
+and one/four-core full-save tests
 retain the silent data-only state through disk export and snapshot restore.
 Regenerate the source-bound independent fixture with
 `HOLYC_QEMU_ORACLE=... node holyc-wasm/Apps/HEMU/Kernel/Test/Speaker.test.mjs --record`.

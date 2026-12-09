@@ -499,7 +499,7 @@ export class Module {
     this.funcs=funcs;
   }
 
-  emit() {
+  emit({headerOnly=false}={}) {
     const out = [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00];
     // Append a byte array WITHOUT `out.push(...arr)`: function-call spread of a
     // large array (e.g. a sprite/bitmap data section) blows the call stack.
@@ -589,6 +589,8 @@ export class Module {
       ]);
       appendBytes(section(9, vec(items)));
     }
+
+    if (headerOnly) return Uint8Array.from(out);
 
     // Code section (10)
     {

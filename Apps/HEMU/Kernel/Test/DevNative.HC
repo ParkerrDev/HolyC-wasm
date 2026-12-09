@@ -98,13 +98,13 @@ U0 DevProbe()
   for (mask=0;mask<256;mask+=17) {
     IoOut(0x21,mask);IoOut(0xA1,mask^0xFF);
     for (irq=0;irq<16;irq++) {
-      pic1_irr=1<<irq&0xFF;
-      pic2_irr=1<<irq>>8;
-      pic1_isr=pic2_isr=0;
+      pic[0].irr=1<<irq&0xFF;
+      pic[1].irr=1<<irq>>8;
+      pic[0].isr=pic[1].isr=0;
       "%016X %016X ",PicPending,PicNext;
-      "%016X %016X ",pic1_isr,pic2_isr;
+      "%016X %016X ",pic[0].isr,pic[1].isr;
       IoOut(0x20,0x20);IoOut(0xA0,0x20);
-      "%016X %016X\n",pic1_isr,pic2_isr;
+      "%016X %016X\n",pic[0].isr,pic[1].isr;
     }
   }
   DevRst;
@@ -118,7 +118,7 @@ U0 DevProbe()
   IoOut(0x60,0xF3);IoOut(0x60,0x7F);DevDump;
   IoOut(0x60,0xFF);DevDump;
   InjectKey(0xE0);InjectKey(0x4D);DevDump;
-  ms_byte0=8;ms_byte1=0x7F;ms_byte2=0x80;ms_has=TRUE;
+  ms_bytes[0]=8;ms_bytes[1]=0x7F;ms_bytes[2]=0x80;ms_left=3;
   DevDump;DevDump;
   for (i=1;i<=65536;i*=16) {
     IoOut(0x43,0xB6);

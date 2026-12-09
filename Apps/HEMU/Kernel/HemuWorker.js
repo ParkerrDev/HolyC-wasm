@@ -26,7 +26,7 @@ import "../../../src/abi.js";
 
 const keyq=KeyQueue();
 let repeatKeys=false,refreshRate=0,actualRate=null,fast_graphics=true,actual_fast=null;
-function SettingsApply(rateChanged=true)
+function SettingsApply(rateChanged=true,repeatChanged=true)
 {
   const ex=instRef.exports;
   let locked=false,ok=true,msg="";
@@ -38,7 +38,7 @@ function SettingsApply(rateChanged=true)
         throw new Error("The other CPUs are busy; try changing graphics mode again.");
       locked=true;
     }
-    ex.KbdRptSet(BigInt(repeatKeys));
+    if (repeatChanged) ex.KbdRptSet(BigInt(repeatKeys));
     if (rateChanged) {
       ok=!!ex.WinRateSet(BigInt(refreshRate));
       actualRate=ok?refreshRate:null;
@@ -102,52 +102,19 @@ function PauseSet(value) {
 const NOJIT = /[?&]nojit/.test(self.location ? self.location.search : "");   // ?nojit -> pure interpreter (debug/fallback)
 // JIT segment/TSC addresses now flow from the guest at runtime via __jit_seg (per-core CCpuState) - no hardcoded offsets to drift.
 
-function GuestCacheInvalidate(lbas)
-{//Makes the guest read again the disk blocks a host-side write changed (all
-//of them when lbas is null). Each cached CCacheBlk of those blocks gets
-//dv=NULL, so DskCacheFind misses it and reads the disk. Only dv is
-//written: the hash chains and LRU links stay as the guest made them.
-  return RamAccess(()=>{
-  let want=null,dvw,cap,base,o_ctrl,o_next,o_dv,o_blk,ctrl,p,blk,n=0,
-	cleared=0,sample=[];
-  function Rd(a)
-  {
-    if (a>=0 && gBase+a+8<=cap)
-      return Number(dvw.getBigUint64(gBase+a,true));
-    return 0;
-  }
-  if (!instRef || !gx)
-    return 0;
-  base=gx.varFind("blkdev");
-  o_ctrl=gx.memberFind("CBlkDevGlbls","cache_ctrl");
-  o_next=gx.memberFind("CCacheBlk","next_lru");
-  o_dv=gx.memberFind("CCacheBlk","dv");
-  o_blk=gx.memberFind("CCacheBlk","blk");
-  if (!base || o_ctrl<0 || o_next<0 || o_dv<0 || o_blk<0)
-    return 0;
-  if (lbas && lbas.length)
-    want=new Set(lbas);
-  dvw=new DataView(instRef.exports.memory.buffer);
-  cap=dvw.byteLength;
-  ctrl=Rd(base+o_ctrl);
-  if (!ctrl)
-    return 0;
-  p=Rd(ctrl+o_next);
-  while (p && p!=ctrl && n<0x100000) {
-    blk=Rd(p+o_blk);
-    if (Rd(p+o_dv) && sample.length<8)
-      sample.push(blk);
-    if ((!want || want.has(blk)) && gBase+p+o_dv+8<=cap) {
-      dvw.setBigUint64(gBase+p+o_dv,0n,true);
-      cleared++;
-    }
-    p=Rd(p+o_next);
-    n++;
-  }
-  if (want)
-    console.log("[hemu] cacherefresh: changedLBAs=["+[...want].slice(0,6)+
-	  "] sampleCachedBlks=["+sample+"] cleared="+cleared+"/"+want.size);
-  return cleared;
+function GuestCacheInvalidate()
+{
+  if (!gx) return;
+  RamAccess(()=>{
+    if (instRef.exports.GuestCacheDrop) return instRef.exports.GuestCacheDrop();
+    //Previously saved engines keep their embedded machine and address map.
+    const base=gx.varFind("blkdev"),field=gx.memberFind("CBlkDevGlbls","cache_ctrl"),
+      next=gx.memberFind("CCacheBlk","next_lru"),dv=gx.memberFind("CCacheBlk","dv");
+    if (!base || field<0 || next<0 || dv<0) return;
+    const root=gx.rd64(base+field);
+    if (!root) return;
+    for (let p=gx.rd64(root+next),n=0;p && p!==root && n++<0x100000;p=gx.rd64(p+next))
+      if (gx.rd64(p+dv)) gx.wr64(p+dv,0);
   });
 }
 
@@ -293,9 +260,10 @@ onmessage = async (e) => {
   else if (m.cmd==="set") {
     const rateChanged=[0,30,60,120].includes(m.rate);
     if (rateChanged) refreshRate=m.rate;
-    if (typeof m.repeat==="boolean") repeatKeys=m.repeat;
+    const repeatChanged=typeof m.repeat==="boolean" && m.repeat!==repeatKeys;
+    if (repeatChanged) repeatKeys=m.repeat;
     if (typeof m.fast==="boolean") fast_graphics=m.fast;
-    if (loaded) SettingsApply(rateChanged);
+    if (loaded) SettingsApply(rateChanged,repeatChanged);
   }
   else if (m.cmd === "osWrite") osWrite(m).catch(err => fileResult(m.id, { ok: false, msg: String(err?.message || err), state: "error" }));
   else if (m.cmd === "osLaunch") osLaunch(m).catch(err => fileResult(m.id, { ok: false, msg: String(err?.message || err), state: "error" }));
@@ -510,6 +478,16 @@ async function boot({ gz, wasmUrl, wasmBytes, manifest, fixedB, diskBytes, smp, 
   instRef = inst;
   host.attach(inst);
   if (smpCfg) {
+    if (!saved && !inst.exports.CoreRelease) {
+      if (smpCfg.ipiAddr===undefined) {
+        const response=await fetch(HemuPath("build/hemu-smp.json"));
+        if (!response.ok) throw Error("Cannot read the legacy SMP mailbox address");
+        smpCfg.ipiAddr=(await response.json()).globals?.g_ipi_pending;
+      }
+      const addr=smpCfg.ipiAddr;
+      if (!Number.isSafeInteger(addr)||addr<=0||addr%8||addr>smpCfg.mem.buffer.byteLength-smpCfg.ncore*8)
+        throw Error("Invalid legacy SMP mailbox address");
+    }
     const ctrl=new Int32Array(smpCfg.ctrl),until=performance.now()+10000;
     for (let core=1;core<smpCfg.ncore;core++)
       while (!Atomics.load(ctrl,8+core)) {
@@ -607,8 +585,8 @@ async function boot({ gz, wasmUrl, wasmBytes, manifest, fixedB, diskBytes, smp, 
       return;
     }
     if (smpCfg && !apsReleased && ++bootFrames > 120) {            // desktop settled -> release the AP workers (parallel from here)
-      const dvm = new DataView(smpCfg.mem.buffer);
-      for (let k = 1; k < smpCfg.ncore; k++) dvm.setBigUint64(smpCfg.ipiAddr + k * 8, 0n, true);   // drop stale boot-IPIs
+      if (inst.exports.CoreRelease) smpCfg.ipiAddr=Number(inst.exports.CoreRelease());
+      else new Uint8Array(smpCfg.mem.buffer,smpCfg.ipiAddr+8,(smpCfg.ncore-1)*8).fill(0);
       const c = new Int32Array(smpCfg.ctrl); Atomics.store(c, 0, 1); Atomics.notify(c, 0);          // CTRL.READY = 1
       apsReleased = true; postMessage({ cmd: "smpReady", ncore: smpCfg.ncore });
       CaptureState();

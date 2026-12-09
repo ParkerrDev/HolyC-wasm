@@ -4,9 +4,12 @@ import {createHash} from "node:crypto";
 import {pathToFileURL} from "node:url";
 import {hemuFile,compileHemu} from "../Compile.js";
 import {createHemuHost} from "../Host.js";
-const adapter=readFileSync(new URL("./CpuNativeHost.HC",import.meta.url),"latin1"),
+const tri=readFileSync(new URL("../../../../Adam/Gr/GrTri.HC",import.meta.url),"latin1"),
+  span=readFileSync(new URL("../../../../Adam/Gr/GrSpan.HC",import.meta.url),"latin1"),
+  rand=readFileSync(new URL("../../../../Kernel/Rand.HC",import.meta.url),"latin1"),
+  adapter=readFileSync(new URL("./CpuNativeHost.HC",import.meta.url),"latin1"),
   expand=source=>source.replace(/#include "([^"]+)"/g,(_,name)=>
-    name==="Host"?adapter:expand(hemuFile(name))),
+    name==="Host"?adapter+tri+rand+span:expand(hemuFile(name))),
   source=expand(hemuFile("Test.HC"))+muldivSource()+atomSource()+stackSource()+cpuIdSource()+cmp16Source()+cmpWriteSource(),
   hash=createHash("sha256").update(Buffer.from(source,"latin1")).digest("hex"),
   file=new URL("./CpuNative.json",import.meta.url);
@@ -17,7 +20,7 @@ if(process.argv.includes("--record")) {
     result=await QemuRun([Buffer.from(source,"latin1")],{timeout:180}),row=result.results[0];
   console.log("Native interpreter:",result.evidence);
   assert.equal(row.except,"");assert.doesNotMatch(row.out,/WARNING|ERROR|FAIL/);
-  assert.match(row.out,/hemu: 31 passed, 0 failed .*badop=0/);
+  assert.match(row.out,/hemu: 43 passed, 0 failed .*badop=0/);
   writeFileSync(file,JSON.stringify({backend:result.backend,sourceHash:hash,out:row.out},null,2)+"\n");
 }
 const expected=JSON.parse(readFileSync(file,"utf8"));
@@ -29,7 +32,7 @@ const host=createHemuHost({onText:text=>output+=text}),
 host.attach(instance);instance.exports.__rt_init();instance.exports.__main();
 assert.equal(output,expected.out);
 const total=Number(expected.out.match(/total guest instr=(\d+)/)[1]);
-console.log(`Full interpreter source compiles natively: 31 battery checks, multiply/divide, stack, split-field atomic, CPUID, 128-bit CAS and write-cycle vectors, and ${total.toLocaleString()} executed battery instructions agree in original V5.03 and WASM; zero badops.`);
+console.log(`Full interpreter source compiles natively: 43 battery checks, multiply/divide, stack, split-field atomic, CPUID, 128-bit CAS and write-cycle vectors, and ${total.toLocaleString()} executed battery instructions agree in original V5.03 and WASM; zero badops.`);
 
 function muldivSource() {
   const rows=readFileSync(new URL("./MulDivOracle.txt",import.meta.url),"utf8").trim().split("\n"),

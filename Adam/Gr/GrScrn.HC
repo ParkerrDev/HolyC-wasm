@@ -255,16 +255,22 @@ U0 GrUpdateTextFG()
 }
 
 U0 DCBlotColor8(CDC *dc,CDC *img)
-{
-  U8  *src=img->body,*b0=dc->body;
-  I64 j,k,d0=img->width_internal*img->height;
-  for (k=0;k<d0;k++) {
-    j=*src++;
-    if (j!=TRANSPARENT)
-      *b0++=j;
-    else
-      b0++;
-  }
+{//Eight palette pixels fit a word. A transparent pixel leaves dst alone.
+  U8 *src=img->body,*dst=dc->body;
+  I64 i=0,j,n=img->width_internal*img->height;
+  U64 word;
+  if (!(src<dst<src+8))
+    for (;i+8<=n;i+=8) {
+      word=*(src+i)(U64 *);
+      if (word==U64_MAX) continue;
+      if (!(word&0x8080808080808080))
+	*(dst+i)(U64 *)=word;
+      else
+	for (j=i;j<i+8;j++)
+	  if (src[j]!=TRANSPARENT) dst[j]=src[j];
+    }
+  for (;i<n;i++)
+    if (src[i]!=TRANSPARENT) dst[i]=src[i];
 }
 
 U0 DCBlotColor4(U8 *dst,I64 *img,I64 *img_cache,I64 cnt)

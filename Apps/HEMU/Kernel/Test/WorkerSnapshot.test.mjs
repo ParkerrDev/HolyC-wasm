@@ -15,7 +15,7 @@ const busProtocol=process.env.HEMU_BUS_PROTOCOL?Number(process.env.HEMU_BUS_PROT
 for (const smp of [0,4]) {
   const compiled=compileHemu({smp:!!smp}),addr=n=>Number(compiled.globals.get(n).addr);
   const ranges=[[addr("g_cpu_st"),addr("g_ncore")-addr("g_cpu_st")],
-    [addr("g_xmm_lo"),1024],[addr("tsc"),16],[addr("kbd_q"),512],[addr("vga_dac"),768],
+    [addr("tsc"),16],[addr("kbd_q"),512],[addr("vga_dac"),768],
     [addr("spk_ctrl"),8]];
   let h=await HemuBoot({smp,busProtocol,rate:120,repeat:true,fast:false,keep_buf:true}),saved;
   try {

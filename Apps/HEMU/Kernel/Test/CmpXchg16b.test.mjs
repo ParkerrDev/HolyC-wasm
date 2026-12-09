@@ -37,14 +37,14 @@ U0 Cmp16Begin(U64 ax,U64 dx,U64 bx,U64 cx,U64 flags,U64 addr,I64 cores)
   for (i=0;i<16;i++) reg[i]=0xFEDCBA9876540000+i;
   reg[0]=ax;reg[2]=dx;reg[3]=bx;reg[1]=cx;reg[7]=addr;
   rip=4096;rfl=flags;halted=g_badop=0;g_ncore=cores;
-  pic1_base=0x20;pic1_mask=pic1_isr=0;pic1_irr=1;irq_count=0;
+  pic[0].base=0x20;pic[0].mask=pic[0].isr=0;pic[0].irr=1;irq_count=0;
 }
 U64 Cmp16Addr(I64 n)
 {
   switch (n) {
     case 0:return reg;case 1:return &rfl;case 2:return &rip;
     case 3:return &halted;case 4:return &g_badop;
-    case 5:return &irq_count;case 6:return &pic1_irr;case 7:return &mem_size;
+    case 5:return &irq_count;case 6:return &pic[0].irr;case 7:return &mem_size;
   }
   return 0;
 }`}),host=createHemuHost();

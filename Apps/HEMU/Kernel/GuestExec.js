@@ -59,6 +59,15 @@ export function createGuestExec(opts) {
   const wr32 = (a, v) => access(()=>{ views(); dv.setUint32(gBase + a, v, true); });
   const wrBytes = (a, bytes) => access(()=>{ views(); u8.set(bytes, gBase + a); });
   const rdBytes = (a, n) => access(()=>{ views(); return u8.slice(gBase + a, gBase + a + n); });
+  function rdRows(a,width,height,stride) {
+    return access(()=>{
+      views();
+      const out=new Uint8Array(width*height);
+      for (let row=0,src=gBase+a;row<height;row++,src+=stride)
+        out.set(u8.subarray(src,src+width),row*width);
+      return out;
+    });
+  }
   const rdStr = (a, max = 96) => { let s = ""; for (let i = 0; i < max; i++) { const c = rd8(a + i); if (!c) break; s += String.fromCharCode(c); } return s; };
 
   const S = {}, G = {};                             // resolved functions / global variable addresses
@@ -514,7 +523,7 @@ export function createGuestExec(opts) {
       return Number.isFinite(fps) && fps >= 0 && fps <= 10000 ? {fps, updates: Number(updates)} : null;
     });
   }
-  return { snapshot, restoreLaunch, probe: Probe, tick, info, inputState, frameStats, taskInfo, taskRing, exec, include, launch, writeFile, mkdir, popup, call, status: (id) => (reqs.get(id) || {}).last || null,
+  return { snapshot, restoreLaunch, probe: Probe, tick, info, inputState, frameStats, isTask, taskInfo, taskRing, exec, include, launch, writeFile, mkdir, popup, call, status: (id) => (reqs.get(id) || {}).last || null,
     funFind: FunFind, varFind: VarFind, memberFind: MemberFind,
-    get ready() { return ready; }, syms: S, vars: G, offsets: { CT, CJ, CJC }, scratch: { base: scrBase, size: scrSize, data: scrBase + SCR.DATA, dataSize, text: scrBase + SCR.TEXT }, rd64, rd64b, rd32, rd8, rdBytes, rdStr, wrBytes, wr64, wr32 };
+    get ready() { return ready; }, syms: S, vars: G, offsets: { CT, CJ, CJC }, scratch: { base: scrBase, size: scrSize, data: scrBase + SCR.DATA, dataSize, text: scrBase + SCR.TEXT }, rd64, rd64b, rd32, rd8, rdBytes, rdRows, rdStr, wrBytes, wr64, wr32 };
 }

@@ -53,7 +53,7 @@ for(const mode of ["cl","immediate","jit","one"])for(const row of cases) {
   if(mode==="jit" || mode==="one") {
     jit.jitReset();
     const count=jit.jitCompile(4096);
-    if(o<2 || o>=4) {assert.equal(count,1,label+" must translate");expectedCompiled++;}
+    assert.equal(count,1,label+" must translate");expectedCompiled++;
     if(count) {
       assert.equal(jit.jitRun(4096),1,label);compiled++;
     } else ex.Step();
@@ -61,5 +61,22 @@ for(const mode of ["cl","immediate","jit","one"])for(const row of cases) {
   assert.equal(BigInt.asUintN(64,Probe(0)),BigInt("0x"+result),label+" result");
   assert.equal(Probe(1)&mask,BigInt("0x"+flags)&mask,label+" flags");checks++;
 }
-assert.equal(compiled,expectedCompiled,"immediate/by-one ROL/ROR/SHL/SHR/SAR must compile");
+assert.equal(compiled,expectedCompiled,"immediate/by-one shifts and rotates must compile");
 console.log(`${checks} x86 shift/rotate hardware comparisons passed (${compiled} compiled): all widths, both carry inputs, masked counts, overflow and register preservation.`);
+
+//SHLD/SHRD set OF on a one-bit sign change. A count of zero still writes EAX.
+const regs=Number(Probe(3)),base=Number(Probe(2)),ram=new DataView(ex.memory.buffer);
+for (const [op,size,count,input,src,initial,result,overflow] of [
+  [0xA4,4,1,0x80000000n,0n,0n,0n,0x800n],
+  [0xAC,8,1,0n,1n,0n,0x8000000000000000n,0x800n],
+  [0xA4,2,1,0x10000001n,0n,0x800n,0x10000002n,0n],
+  [0xAC,4,0,0x123456789ABCDEFFn,1n,0x800n,0x9ABCDEFFn,0x800n],
+]) for (const immediate of [false,true]) {
+  ex.ShiftBegin(BigInt(size),0n,BigInt(count),input,initial|2n,0n);
+  ram.setBigUint64(regs+16,src,true);
+  const prefix=size===2?[0x66]:size===8?[0x48]:[];
+  new Uint8Array(ex.memory.buffer).set([...prefix,0x0F,op+Number(!immediate),0xD0,count],base+4096);
+  ex.Step();
+  assert.equal(BigInt.asUintN(64,Probe(0)),result);
+  assert.equal(Probe(1)&0x800n,overflow);
+}

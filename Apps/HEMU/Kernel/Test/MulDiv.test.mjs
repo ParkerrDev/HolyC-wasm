@@ -56,7 +56,10 @@ for(const [key,rows]of groups) {
         expected=new DataView(regs.buffer);
       expected.setBigUint64(0,BigInt("0x"+outA),true);
       expected.setBigUint64(16,BigInt("0x"+outD),true);
-      if(!block||!jit.jitRun(4096)){ex.Step();if(block)fallbacks++;}
+      if(!block||!jit.jitRun(4096)){
+        if(block){assert.equal(fault,"1","valid full-width quotient must stay in its block");fallbacks++;}
+        ex.Step();
+      }
       const label=`${key} memory=${memory} jit=${translated} ${row.join(" ")}`;
       assert.equal(ex.MulDivProbe(3n),fault==="1"?3n:0n,label);
       assert.equal(ex.MulDivProbe(4n),0n,label);
@@ -71,6 +74,20 @@ for(const [key,rows]of groups) {
     }
   }
 }
+//Cross the point where a two-limb dividend requires bitwise long division.
+bytes.set([0x48,0xF7,0xF1,0xF4],base+4096); //DIV RCX.
+jit.jitReset();assert.equal(jit.jitCompile(4096),1);
+for (const divisor of [0xFFFFFFFFn,0x100000000n,0x100000001n])
+  for (const high of [1n,divisor-1n])
+    for (const low of [0n,0x100000000n,0xFFFFFFFFFFFFFFFFn])
+      for (const translated of [false,true]) {
+        ex.MulDivBegin(low,high,divisor,0x202n);
+        if (translated) assert.equal(jit.jitRun(4096),1);
+        else ex.Step();
+        const dividend=high<<64n|low;
+        assert.equal(Get(addr[0]),dividend/divisor);
+        assert.equal(Get(addr[0]+16),dividend%divisor);
+      }
 // Exercise the partial multiply flag writer between deferred full/partial
 // writers and readers. Single-op hardware parity alone misses these chains.
 let chains=0;

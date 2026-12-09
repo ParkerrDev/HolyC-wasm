@@ -32,14 +32,14 @@ try {
     assert.equal(readFileSync(out,"utf8"),RegsSource(capture));
     const source=RegsSource(capture),probe=`U64 RegProbe(I64 n,I64 core=0,I64 i=0) {
       switch(n) {
-        case 0:return pit_reload;case 1:return pit_div;case 2:return pit_counter;
+        case 0:return pit[0].reload;case 1:return pit[0].divisor;case 2:return pit_counter;
         case 3:return rtc_idx;case 4:return g_cpu_st[core].f_rip;
         case 5:return g_cpu_st[core].f_reg[i];
         case 6:return g_cpu_st[core].f_msr_fsbase;
         case 7:return g_cpu_st[core].f_msr_gsbase;
         case 8:return g_cpu_st[core].f_x87_cw;case 9:return g_cpu_st[core].f_x87_sw;
         case 10:return g_cpu_st[core].f_fsp;case 11:return g_cpu_st[core].f_halted;
-        case 12:return g_xmm_lo[core][i];case 13:return g_xmm_hi[core][i];
+        case 12:return g_cpu_st[core].f_xmm[0][i];case 13:return g_cpu_st[core].f_xmm[1][i];
       }return 0;
     }`;
     const compiled=compileHolyC('#include "Cpu"\n'+source+probe,{filename:out,lenient:false,

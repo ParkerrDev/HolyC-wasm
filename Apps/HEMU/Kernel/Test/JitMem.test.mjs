@@ -40,7 +40,7 @@ function State() {
     tail:bytes.slice(addr[0]+size-32,addr[0]+size+16)};
 }
 let count=0;
-function Compare(code,base,baseReg,{segment=0n,read,write,rax,icr,initial}={}) {
+function Compare(code,base,baseReg,{segment=0n,read,readSize,write,rax,icr,initial}={}) {
   Reset(code,base,baseReg,segment,initial);ex.Step();const expected=State();
   if(rax!==undefined)assert.equal(get(addr[1]),rax);
   if(icr!==undefined)assert.equal(get(addr[4]),icr);
@@ -49,6 +49,7 @@ function Compare(code,base,baseReg,{segment=0n,read,write,rax,icr,initial}={}) {
   assert.equal(jit.jitRun(start),1);
   assert.deepEqual(State(),expected,"RSP/RBP/RIP routing "+code+" base "+base);
   if(read!==undefined)assert.equal(reads.length,read,"device/alias reads occur exactly once");
+  if(readSize!==undefined)assert.deepEqual(reads,[[base,BigInt(readSize)]]);
   if(write!==undefined)assert.equal(writes.length,write,"device/alias writes occur exactly once");
   count++;
 }
@@ -69,6 +70,14 @@ for(const baseReg of [4,5])for(const displacement of [0,7,-11])
       const operand=baseReg===4?[0x44|reg<<3,0x24,displacement&255]:[0x45|reg<<3,displacement&255];
       Compare([...prefix,...op,...operand,...imm],target-BigInt(displacement),baseReg);
     }
+//Raw 63 /r on x86-64 preserves the high register bits only at word width.
+for (const [prefix,width,result] of [
+  [[0x66],2,0xFEDCBA987654BA98n],[[],4,0xFEDCBA98n],
+  [[0x48],4,0xFFFFFFFFFEDCBA98n],[[0x66,0x48],4,0xFFFFFFFFFEDCBA98n]
+]) {
+  Compare([...prefix,0x63,0x03],BigInt(data+4),3,{rax:result});
+  Compare([...prefix,0x63,0x03],0xFEE00030n,3,{readSize:width});
+}
 // RIP-relative displacements may name a device or wrap below zero, despite
 // the instruction itself being ordinary guest RAM.
 for(const target of [BigInt(data),0x18000030n,0x18000310n,-0x1FFFFD0n,...boundary])
@@ -88,6 +97,24 @@ for(const prefix of [[],[0x66],[0x48],[0x49],[0x64],[0x65],[0x64,0x48]])
       initial=0xFEDCBA9876543200n+BigInt(low),result=target===0xFEE00030n?0x14n:0x10n;
     Compare([...prefix,0xD7],target-segment-BigInt(low),3,
       {segment,initial,read:target>=BigInt(size)?1:0,write:0,rax:(initial&~255n)|result});
+  }
+//WRMSR can only retire after the selected register has been written.
+for (const index of [0xC0000100,0xC0000101,0xC0000102,0x1B,0xFFFFFFFF])
+  for (const prefix of [[],[0x48,0xFF,0xC0]]) {
+    Reset([...prefix,0x0F,0x30],BigInt(index),1);
+    const runPrefix=prefix.length?1:0,translated=index===0xC0000100 || index===0xC0000101;
+    const savedFs=get(addr[5]),savedGs=get(addr[6]);
+    jit.jitReset();
+    assert.equal(jit.jitCompile(start),runPrefix+1);
+    assert.equal(jit.jitRun(start),runPrefix+Number(translated),"WRMSR retirement "+index);
+    assert.equal(get(addr[3]),BigInt(start+prefix.length+2*Number(translated)));
+    const value=BigInt.asUintN(64,get(addr[1]+16)<<32n)|(get(addr[1])&0xFFFFFFFFn);
+    assert.equal(get(addr[5]),index===0xC0000100?value:savedFs);
+    assert.equal(get(addr[6]),index===0xC0000101?value:savedGs);
+    if (!translated) {
+      ex.Step();
+      assert.equal(get(addr[3]),BigInt(start+prefix.length+2));
+    }
   }
 Reset([0x67,0xD7],data,3);jit.jitReset();const before=State();
 assert.equal(jit.jitCompile(start),0,"address-size override retains interpreter fallback");

@@ -12,7 +12,7 @@ for (const smp of [0,4]) {
   const compiled=compileHemu({smp:!!smp}),
     Addr=function (name) {return Number(compiled.globals.get(name).addr);},
     ranges=[[Addr("g_cpu_st"),Addr("g_ncore")-Addr("g_cpu_st")],
-      [Addr("g_xmm_lo"),1024],[Addr("g_win_surface"),1]],
+      [Addr("g_win_surface"),1]],
     h=await HemuBoot({smp,busProtocol:1,rate:30,keep:2});
   try {
     assert.equal((await ReadyWait(h,20000)).ok,true);

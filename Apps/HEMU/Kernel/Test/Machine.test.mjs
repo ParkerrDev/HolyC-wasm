@@ -4,9 +4,11 @@ import {readFile} from "node:fs/promises";
 import {Machine} from "../Machine.js";
 
 const manifest=await readFile(HemuPath("stock.json")),workers=[],events=[],errors=[];
+const fetched=[];
 let held=null;
 globalThis.crossOriginIsolated=true;
 globalThis.fetch=async url=>{
+  fetched.push(String(url));
   if(String(url).endsWith("hemu.wasm")&&held)await held;
   return new Response(String(url).endsWith("stock.json")?manifest:
     String(url).endsWith(".json")?JSON.stringify({globals:{g_ipi_pending:64}}):new Uint8Array([0]));
@@ -62,6 +64,9 @@ try {
   await assert.rejects(failedFlush,/Disk transaction failed/);
   assert.ok(!bsp.stopped,"Failed persistence leaves the old machine available for backup.");
 
+  machine.Warm(4);
+  assert.ok(await machine.Start({...boot,cores:4}));
+  assert.ok(!fetched.some(url=>url.endsWith("hemu-smp.json")),"Cold SMP boot gets its mailbox from the engine.");
   const saved={meta:{cores:4,ipiAddr:64},wasm:new Uint8Array([0])};
   await machine.Start({...boot,cores:4,saved});
   assert.equal(machine.capture.ready,false,"A replacement machine must establish its own readiness.");

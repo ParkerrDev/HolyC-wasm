@@ -314,36 +314,10 @@ U0 __hgr_init()
   DCRst(gr.dc2);
 }
 
-U8 *MemSet(U8 *dst,I64 val,I64 cnt)
-{//Returns the byte following the filled range, as REP_STOSB does.
-  __memfill(dst,val,cnt);
-  return dst+cnt;
-}
-
-U8 *MemCpy(U8 *dst,U8 *src,I64 cnt)
-{//Native REP_MOVSB copies forward, including overlapping ranges.
-  I64 i;
-  if (src<dst<src+cnt)
-    for (i=0;i<cnt;i++) dst[i]=src[i];
-  else
-    __memcopy(dst,src,cnt);
-  return dst+cnt;
-}
-
 U32 BFieldExtU32(U8 *bit_field,I64 bit,I64 size)
 {
   U64 *ptr=bit_field+(bit(U64)>>3);
   return (*ptr>>(bit&7))&((1<<size)-1);
 }
 
-I64 MemCmp(U8 *a,U8 *b,I64 cnt)
-{//Compare unsigned bytes; native returns only -1, 0 or 1.
-  while (cnt-->0) {
-    if (*a<*b) return -1;
-    if (*a>*b) return 1;
-    a++;b++;
-  }
-  return 0;
-}
-I64 StrLen(U8 *s) { I64 n=0; while (s[n]) n++; return n; }
 U0 StrCpy(U8 *d, U8 *s) { I64 i=0; while (s[i]) { d[i]=s[i]; i++; } d[i]=0; }

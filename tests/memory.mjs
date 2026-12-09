@@ -39,6 +39,15 @@ for (const shared of [false,true]) {
     assert.equal(other.Pages(),1n);
   }
 }
+//An addressable local in a fixed small module lives on its own shadow stack.
+const small=compileHolyC(`
+U0 Save(I64 *dst,I64 value) {*dst=value;}
+I64 RoundTrip(I64 value) {I64 n; Save(&n,value); return n;}
+`,{noPrelude:true,lenient:false,memory:{initial:2,maximum:2},exports:["RoundTrip"]});
+const fixed=new WebAssembly.Instance(new WebAssembly.Module(small.bytes),{env:{}}).exports;
+assert.equal(fixed.__sp.value,131072n);
+assert.equal(fixed.RoundTrip(0x123456789ABCDEFn),0x123456789ABCDEFn);
+assert.equal(fixed.__sp.value,131072n);
 for (const memory of [{initial:-1},{initial:1.5},{maximum:0},
   {initial:65537},{maximum:65537},{shared:true,maximum:null}])
   assert.throws(()=>compileHolyC("",{noPrelude:true,memory}),/memory page limits/);

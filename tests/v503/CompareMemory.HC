@@ -13,3 +13,28 @@ U0 CompareMemory()
 }
 
 CompareMemory;
+
+U0 CompareBlocks()
+{//Compare unaligned blocks, including two differences in opposite directions.
+  U8 left[139],right[141],*p,*q;
+  I64 len,i,off,expected,errors=0;
+  for (off=0;off<8;off++) {
+    p=left+off;
+    q=right+7-off;
+    MemSet(p,0x80,131);
+    MemSet(q,0x80,131);
+    for (i=0;i<130;i++) {
+      q[i]=0xFF;q[i+1]=0;
+      for (len=0;len<=131;len++) {
+	if (i<len) expected=-1;
+	else expected=0;
+	if (MemCmp(p,q,len)!=expected || MemCmp(q,p,len)!=-expected)
+	  errors++;
+      }
+      q[i]=q[i+1]=0x80;
+    }
+  }
+  "Unaligned comparisons: %d errors\n",errors;
+}
+
+CompareBlocks;

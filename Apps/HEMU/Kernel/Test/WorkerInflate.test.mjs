@@ -11,7 +11,7 @@ for (const cores of [1,4]) {
     const ram=h.msgs.find(m=>m.cmd==="ramReady"),
       text=Array.from({length:60},(_,row)=>TextRow(h.frames[0].buf,640,row)).join("\n");
     assert.ok(ram && Number.isFinite(ram.ms));
-    assert.match(text,/Trivial Solutions/);
+    assert.doesNotMatch(text,/God on Tap!|Trivial Solutions/);
     assert.match(text,/Take Tour\(y or n\)\?/);
     assert.ok(!h.msgs.some(m=>m.cmd==="guestPatch" || m.cmd==="error"));
     console.log(cores+" cores: compressed sparse RAM resumes its prepared desktop without nested workers.");

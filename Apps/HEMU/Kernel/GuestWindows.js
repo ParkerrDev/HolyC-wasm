@@ -46,7 +46,7 @@ export function GuestWindows({gx,exec,post,paused,access=fn=>fn(),source})
   }
   function Valid(task,num)
   {
-    return gx.taskInfo(task).valid && gx.rd64(task+ct.task_num)===num;
+    return gx.isTask(task) && gx.rd64(task+ct.task_num)===num;
   }
   function Record(slot,identity=null)
   {
@@ -294,7 +294,7 @@ export function GuestWindows({gx,exec,post,paused,access=fn=>fn(),source})
     last=performance.now();
     return access(function () {
       let windows=[],events=[],transfer=[],slots=new Map(),nextCaptures=new Map(),slot,task,num,
-          flags,win,buf,surface,body,width,row,seq,tail,head,act,tasks=gx.taskRing(),
+          flags,win,buf,surface,body,width,seq,tail,head,act,tasks=gx.taskRing(),
 	  mgr=gx.rd64(vars.mgr),start=tasks.indexOf(mgr);
       if (start>=0)
 	tasks=tasks.slice(start).concat(tasks.slice(0,start));
@@ -330,9 +330,7 @@ export function GuestWindows({gx,exec,post,paused,access=fn=>fn(),source})
 	    surface=Read(slot,"dc");
 	    body=gx.rd64(surface+dc.body);width=gx.rd32(surface+dc.width_internal);
 	    if (body && width===640) {
-	      buf=new Uint8Array(win.w*win.h);
-	      for (row=0;row<win.h;row++)
-		buf.set(gx.rdBytes(body+(win.y+row)*width+win.x,win.w),row*win.w);
+	      buf=gx.rdRows(body+win.y*width+win.x,win.w,win.h,width);
 	      win.buf=buf.buffer;transfer.push(buf.buffer);
 	      seqs.set(slot,seq);
 	    }

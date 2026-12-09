@@ -37,6 +37,10 @@ for(const {compat,cluster,gzip,sha256} of images.cases) {
     const sector=new Uint8Array(512).fill(0xA5);
     disk.writeInto(128,1,sector,0);disk.readInto(128,1,actual,0);
     assert.deepEqual(actual.slice(0,512),sector,"overlay replaces an unallocated qcow2 cluster");
+    const expected=new Uint8Array(raw.length+514).fill(0x3C),mixed=expected.slice();
+    expected.set(raw,1);expected.set(sector,1+128*512);expected.fill(0,1+raw.length,-1);
+    disk.readInto(0,raw.length/512+1,mixed,1);
+    assert.deepEqual(mixed,expected,"a multi-sector read combines mapped, empty and modified regions and stops at its destination boundary");
     for(const [offset,size,value] of [[4,4,7n],[20,4,8n],[24,8,513n],[8,8,512n],
       [32,4,1n],[36,4,0n],[40,8,BigInt(bytes.length)],[40,8,1n]]) {
       const bad=Uint8Array.from(bytes),view=new DataView(bad.buffer);
@@ -81,6 +85,17 @@ for(const {compat,cluster,gzip,sha256} of images.cases) {
   view.setUint16(11,512,true);fat[13]=1;view.setUint16(14,1,true);fat[16]=1;
   for(const [at,value] of [[32,128],[36,1],[44,2],[512,0xFFFFFF8],[516,0xFFFFFFF],[520,0xFFFFFFF]])view.setUint32(at,value,true);
   view.setUint16(510,0xAA55,true);
+  const tree=fat.slice(),directory=new DataView(tree.buffer);
+  for(const [cluster,name] of [[2,"A"],[3,"B"]]) {
+    const offset=cluster*512;
+    tree.fill(32,offset,offset+11);tree[offset]=name.charCodeAt(0);
+    tree[offset+11]=0x10;directory.setUint16(offset+26,cluster+1,true);
+    directory.setUint32(512+(cluster+1)*4,0x0fffffff,true);
+  }
+  const nested=await makeRaw(tree);
+  fat32Upload(nested,"HELLO.TXT",sector,"/A/B/");
+  assert.deepEqual(fat32Read(nested,"a//b","hello.txt"),sector);
+  assert.deepEqual(fat32List(nested,"a").map(entry=>entry.name),["B"]);
   const disk=await makeRaw(fat),files=new Map();
   for(let i=0;i<28;i++) {
     const name=`Long name ${i} λ.HC`,bytes=Uint8Array.from({length:i*57},(_,at)=>(at*11+i)&255);

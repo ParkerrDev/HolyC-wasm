@@ -15,7 +15,7 @@
     "accelerator": "kvm",
     "version": "QEMU emulator version 11.1.2"
   },
-  "sourceSha256": "3228b0e94fd9dc324837ce140840137460eaf7e378120eb4098f2235a83c5aa5",
-  "outputSha256": "2ddd125c3afb8db80b1cbdf4112109c1a113389da0496e36bee2271df9fc94c7",
+  "sourceSha256": "0b6b8b95a00370f8ae36352b9c88145b6aae5fcb228af499bdd80eecc5c55cf9",
+  "outputSha256": "3d3b13fef029ba9922b3c415cca822f632d6c013fb07337a8befa86bd839e08c",
   "except": ""
 }

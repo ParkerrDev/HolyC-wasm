@@ -3,7 +3,7 @@ import {compileHemu} from "../Compile.js";
 import {createHemuHost,CpuFaultText} from "../Host.js";
 import * as jit from "../Jit.js";
 
-const compiled=compileHemu({exports:["InitMem","Run","RunTo","IoIn","IoOut",
+const compiled=compileHemu({exports:["InitMem","Run","IoIn","IoOut",
   "CaptureFrom","VideoCapture","TimeFrame","SurfaceInit","SurfaceState","SurfaceCapture","SurfaceJit"],extraSource:`
 U0 SurfaceInit(I64 flags=0,I64 pc=4096)
 {
@@ -29,7 +29,7 @@ U0 SurfaceCapture(U64 pc)
   g_capture_rip=g_capture_text=pc;
   g_capture_gate[pc&0xFFFF]=1;
   guest.gr_dc2=video_image=8192;
-  of_dc.body=0;of_dc.width_internal=8;of_dc.height=12;
+  of_dc.body=0;of_dc.width_internal=8;of_dc.size[1]=12;
   *(mem+8192)(U64 *)=8320;
   *(mem+8320)(U64 *)=16384;
   *(mem+8328)(U32 *)=640;
@@ -37,9 +37,7 @@ U0 SurfaceCapture(U64 pc)
 }
 I64 SurfaceJit(U64 pc)
 {
-  I64 slot=(pc^(pc>>16))&0xFFFF;
-  g_jit_rip[slot]=pc;
-  return g_jit_n[slot]=__jit_compile(pc);
+  return JitCacheCompile(pc);
 }
 `});
 assert.deepEqual(compiled.warnings,[]);
@@ -102,12 +100,6 @@ for (const core of [0,1]) {
   assert.equal(m.ex.SurfaceState(2n),0n,"IF=1 and nonzero cores cannot acquire");
   assert.deepEqual(m.Trace(),{locks:0,unlocks:0,locked:false});
 }
-{
-  const m=await Machine([...acquire,0x90,...release]);
-  m.ex.RunTo(0xFFFFn,3n);
-  assert.equal(m.ex.WinSurfaceActive(),0n,"RunTo refuses guest lock spans");
-  assert.deepEqual(m.Trace(),{locks:0,unlocks:0,locked:false});
-}
 for (const pending of [false,true]) {
   let flags=512;
   if (pending) flags=0;
@@ -143,7 +135,7 @@ for (const tail of [[0xD9,0xD1],[0xF4],[0xFB],[0xEB,0xFE]]) {
     "even a hot JIT loop cannot exceed the fixed transaction cap");
   for (let i=0;i<3;i++) ex.Run(count+1000n);
   ex.IoOut(0x5047n,0n);
-  ex.CaptureFrom(16384n);ex.VideoCapture();ex.RunTo(0xFFFFn,1000n);
+  ex.CaptureFrom(16384n);ex.VideoCapture();ex.Run(count+1000n);
   assert.equal(ex.SurfaceState(0n),count);
   assert.equal(ex.SurfaceState(1n),pc);
   assert.equal(ex.WinSurfaceActive(),1n);

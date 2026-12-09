@@ -6,10 +6,9 @@ import {compileHolyC} from "../../../../src/compiler.js";
 import {createTaskHost} from "../../../../src/runtime/tasks.js";
 import {hemuFile} from "../Compile.js";
 
-const probe=readFileSync(new URL("./DevNative.HC",import.meta.url)),
-  sources=Object.fromEntries(["Dev","Time","Kbd"].map(name=>[name,hemuFile(name)])),
+const probe=Buffer.concat(["DevNative.HC","KvmNative.HC"].map(name=>readFileSync(new URL(name,import.meta.url)))),
   hash=bytes=>createHash("sha256").update(bytes).digest("hex"),
-  expand=s=>s.replace(/#include "([^"]+)"/g,(_,name)=>expand(sources[name])),
+  expand=s=>s.replace(/#include "([^"]+)"/g,(_,name)=>expand(hemuFile(name))),
   source=expand(probe.toString("latin1")),file=new URL("./DevNative.json",import.meta.url);
 if(process.argv.includes("--record")) {
   const module=process.env.HOLYC_QEMU_ORACLE;
@@ -27,7 +26,7 @@ const expected=JSON.parse(readFileSync(file,"utf8"));
 assert.equal(hash(probe),expected.probeHash,"regenerate the native fixture after changing the probe");
 assert.equal(hash(Buffer.from(source,"latin1")),expected.sourceHash,"regenerate the native fixture after changing a module");
 const compiled=compileHolyC(probe.toString("latin1"),{filename:"DevNative.HC",lenient:false,
-  includeResolver:name=>sources[name]});
+  includeResolver:hemuFile});
 assert.deepEqual(compiled.warnings,[]);
 let output="";
 //Every program is a task (G5): its output reads kbd.scan_code, as V5.03's PutS.
@@ -36,4 +35,4 @@ const host=createTaskHost({jit:compiled.jit,ansi:false,onText:text=>output+=text
 host.attach(instance);
 try {await host.run();} finally {await host.dispose();}
 assert.equal(output,expected.out);
-console.log(`${output.trim().split("\n").length} device outputs match original V5.03: PIC vectors/EOI, CMOS, PS/2 commands, speaker, DAC, ATA widths/counts/commands and reset.`);
+console.log(`${output.trim().split("\n").length} device outputs match original V5.03: PIC vectors/EOI, CMOS, PS/2 commands, speaker, DAC, ATA widths/counts/commands, KVM MMIO, planar output and reset.`);

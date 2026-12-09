@@ -7,7 +7,7 @@ import {createTaskHost} from "../../../../src/runtime/tasks.js";
 import {hemuFile} from "../Compile.js";
 
 const native=process.argv.includes("--record"),
-  probe=readFileSync(new URL("./FpuNative.HC",import.meta.url)),source=hemuFile("Fpu.HC"),
+  probe=readFileSync(new URL("./FpuNative.HC",import.meta.url)),source=hemuFile("Fpu.HC").replace('#include "X86Float"',hemuFile("X86Float.HC")),
   hash=bytes=>createHash("sha256").update(bytes).digest("hex"),
   file=new URL("./FpuNative.json",import.meta.url);
 if(native) {

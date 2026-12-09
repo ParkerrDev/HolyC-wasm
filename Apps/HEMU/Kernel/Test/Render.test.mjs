@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import {GuestHarness} from "./GuestHarness.mjs";
 
-const h=await GuestHarness({exports:["VideoBlot4","VideoLine","VideoOff","VideoOn","VideoCount","VideoRegs","RenderProbe","RenderCodeInfo","RenderCodeOk","RenderInit","RenderFs"],
+const h=await GuestHarness({exports:["VideoLine","VideoOff","VideoOn","VideoCount","VideoRegs","RenderProbe","RenderCodeInfo","RenderCodeOk","RenderInit","RenderFs"],
   extraSource:`U0 VideoOff(){RenderFastSet(FALSE);}
 U0 VideoOn(){RenderFastSet(TRUE);}
-I64 VideoCount(){return video_calls;}
+I64 VideoCount(){return render_calls[1]+render_calls[2]+render_calls[3];}
 U0 VideoRegs(U64 fn,U64 stack,U64 output) {
   CCpuState saved;
   I64 i;
@@ -12,7 +12,8 @@ U0 VideoRegs(U64 fn,U64 stack,U64 output) {
   for(i=0;i<16;i++) reg[i]=0x1234567800000000+i;
   reg[4]=stack;rip=fn;rfl=0x202;halted=0;
   WrMem(stack,8,0x7FF0);
-  RunTo(0x7FF0,10000000);
+  for (i=0;rip!=0x7FF0 && !halted && i<10000000;i++) Step;
+  if (rip!=0x7FF0) throw('Render');
   MemCpy(mem+output,&reg[0],128);
   WrMem(output+128,8,rfl);
   MemCpy(&g_cpu_st[0],&saved,sizeof(CCpuState));
@@ -27,15 +28,12 @@ U64 RenderCodeInfo(I64 index,I64 field)
 I64 RenderProbe(U64 fn,U64 stack,U64 output,I64 mode,U64 flags)
 {
   CCpuState saved;
-  I64 i,res,slot;
+  I64 i,res;
   MemCpy(&saved,&g_cpu_st[0],sizeof(CCpuState));
   for (i=0;i<16;i++) reg[i]=0x1234567800000000+i;
   reg[4]=stack;rip=fn;rfl=flags;halted=0;
   WrMem(stack,8,0x7FF0);
-  if (mode==1) {
-    slot=(fn^fn>>16)&0xFFFF;
-    g_jit_rip[slot]=fn;g_jit_n[slot]=__jit_compile(fn);
-  }
+  if (mode==1) JitCacheCompile(fn);
   if (mode) res=__jit_dispatch(1000000);
   else res=RenderTry;
   MemCpy(mem+output,&reg[0],128);
@@ -65,8 +63,6 @@ for(const count of [1,2,7,80,512])for(let pattern=0;pattern<4;pattern++) {
   Init(count,pattern);const initial=u8.slice(base+area,base+area+0x50000);
   await Native(blot,[dst,src,cache,count]);
   const expected=u8.slice(base+area,base+area+0x50000);
-  u8.set(initial,base+area);ex.VideoBlot4(BigInt(dst),BigInt(src),BigInt(cache),BigInt(count));
-  assert.deepEqual(u8.slice(base+area,base+area+0x50000),expected,"planar conversion/cache guards");
   u8.set(initial,base+area);ex.VideoOn();let calls=ex.VideoCount();
   await h.Call(blot,[dst,src,cache,count]);
   assert.ok(ex.VideoCount()>calls);ex.VideoOff();
@@ -136,6 +132,20 @@ for(const width of [1,7,65537])for(const pattern of [0,1,2]) {
   assert.equal(count(0),before+1n,"eligible compositor calls accelerate");
   assert.deepEqual(u8.slice(base+dst8,base+dst8+width+16),pixels,"full-width compositor pixels");
   assert.deepEqual(u8.slice(base+out,base+out+136),regs,"compositor registers and flags");cases++;
+}
+//DCBlotColor8 reads and writes forward, even when the images share storage.
+for (const delta of [-3,0,1,7,8]) {
+  const first=src8+16,n=33;
+  Context(srcDc,first,n,1);Context(dstDc,first+delta,n,1);CallArgs([dstDc,srcDc]);
+  const initial=Uint8Array.from({length:64},(_,i)=>i%7===0?255:i&15);
+  function RunOverlap(fast) {
+    u8.set(initial,base+src8);ex.RenderFastSet(BigInt(fast));
+    ex.VideoRegs(BigInt(blit8),BigInt(stack),BigInt(out));
+    return u8.slice(base+src8,base+src8+initial.length);
+  }
+  const original=RunOverlap(false);
+  assert.deepEqual(RunOverlap(true),original,"forward overlapping compositor, delta "+delta);
+  cases++;
 }
 Init(7,1);gx.wr64(args,vga);gx.wr64(args+8,src);gx.wr64(args+16,dst);
 CallArgs([args,args+8,7,args+16]);

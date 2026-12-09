@@ -4,13 +4,14 @@ import {createHemuHost} from "../Host.js";
 import * as jit from "../Jit.js";
 
 const c=compileHemu({exports:["InitMem","BranchAddr"],extraSource:`
+U64 legacy_pc[65536];I64 legacy_cnt[65536];
 U64 BranchAddr(I64 n)
 {
   switch (n) {
     case 0:return mem;case 1:return reg;case 2:return &rfl;
     case 3:return &rip;case 4:return fpr;case 5:return &fsp;
     case 6:return &x87_sw;case 7:return &x87_cw;
-    case 8:return &halted;case 9:return g_jit_rip;case 10:return g_jit_n;
+    case 8:return &halted;case 9:return legacy_pc;case 10:return legacy_cnt;
   }
   return 0;
 }`});

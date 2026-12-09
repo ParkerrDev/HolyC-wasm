@@ -57,25 +57,26 @@ export function RegsRead(raw,count)
 
 export function RegsSource(capture)
 {
-  const {cores,registerSha256}=capture,lines=["//Stopped native registers SHA-256:",`//${registerSha256}`,
-    "//Empty x87 slots have no live value; provenance retains their raw payloads.","U0 SetSnapRegs()","{",`  g_ncore=${cores.length};`];
+  const {cores,registerSha256}=capture;
+  const lines=["//Stopped native registers SHA-256:",`//${registerSha256}`,
+    '#include "SnapInit"',"",`U64 snap_regs[${cores.length*16}]={`];
+  for (const c of cores)
+    for (let i=0;i<16;i+=4)
+      lines.push("  "+c.regs.slice(i,i+4).join(",")+",");
+  lines[lines.length-1]=lines.at(-1).slice(0,-1)+"};";
+  lines.push("","U0 SetSnapRegs()","{",`  g_ncore=${cores.length};`);
   cores.forEach((c,k)=>{
-    const p=`g_cpu_st[${k}]`;
-    c.regs.forEach((v,i)=>lines.push(`  ${p}.f_reg[${i}]=${v};`));
-    for(const [name,value] of Object.entries({rip:c.rip,rfl:c.rfl,halted:1,msr_fsbase:c.fs.base,
-      msr_gsbase:c.gs.base,x87_cw:c.cw,x87_sw:c.sw,fsp:c.top})) lines.push(`  ${p}.f_${name}=${value};`);
-    for(let i=0;i<8;i++)lines.push(`  ${p}.f_fpr[${i}]=0.0;`);
-    c.xmm.forEach((v,i)=>lines.push(`  g_xmm_lo[${k}][${i}]=${v.lo};`,`  g_xmm_hi[${k}][${i}]=${v.hi};`));
+    lines.push(`  SnapCoreSet(${k},snap_regs+${k*16},${c.rip},${c.rfl},${c.fs.base},${c.gs.base},`,
+      `\t${c.cw},${c.sw},${c.top});`);
+    c.xmm.forEach(({lo,hi},i)=>{
+      if (BigInt(lo)) lines.push(`  g_cpu_st[${k}].f_xmm[0][${i}]=${lo};`);
+      if (BigInt(hi)) lines.push(`  g_cpu_st[${k}].f_xmm[1][${i}]=${hi};`);
+    });
   });
   const c=cores[0];
-  lines.push(`  cr0=${c.cr0}; cr3=${c.cr3}; cr4=${c.cr4}; msr_efer=${c.efer};`,
-    `  gdtr_base=${c.gdt.base}; gdtr_limit=${c.gdt.limit};`,
-    `  idtr_base=${c.idt.base}; idtr_limit=${c.idt.limit};`,
-    `  g_cs=${c.cs.selector}; g_ss=${c.ss.selector}; icount=0; g_badop=0;`,
-    "  pic1_base=0x20; pic2_base=0x28;",
-    "  pic1_mask=0xF8; pic2_mask=0xEF;",
-    "  pic1_irr=pic2_irr=pic1_isr=pic2_isr=0;",
-    "  pit_reload=pit_div=pit_counter=1192;",
-    "  tsc=irq_count=hpet_ctr=rtc_idx=0;","}","");
+  lines.push(`  cr0=${c.cr0};cr3=${c.cr3};cr4=${c.cr4};msr_efer=${c.efer};`,
+    `  gdtr_base=${c.gdt.base};gdtr_limit=${c.gdt.limit};`,
+    `  idtr_base=${c.idt.base};idtr_limit=${c.idt.limit};`,
+    `  g_cs=${c.cs.selector};g_ss=${c.ss.selector};`,"  SnapDevSet;","}","");
   return lines.join("\n");
 }

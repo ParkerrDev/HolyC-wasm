@@ -32,9 +32,8 @@ export function Machine({message,error,earlyWorker=null})
   function Warm(cores) {
     SpareTake(null);
     const wasmUrl=Asset(cores===4?"hemu-smp.wasm":"hemu.wasm");
-    spare={cores,aps:[],bsp:null,wasm:Bytes(wasmUrl),manifest:StockManifest(),
-      sc:cores===4?Bytes(Asset("hemu-smp.json")).then(b=>JSON.parse(new TextDecoder().decode(b))):null};
-    for(const p of [spare.wasm,spare.manifest,spare.sc])p?.catch(()=>{});
+    spare={cores,aps:[],bsp:null,wasm:Bytes(wasmUrl),manifest:StockManifest()};
+    for(const p of [spare.wasm,spare.manifest])p.catch(()=>{});
     try {
       spare.bsp=earlyWorker||WorkerNew();earlyWorker=null;
       for(let k=1;k<cores;k++)spare.aps.push(WorkerNew(true));
@@ -123,14 +122,9 @@ export function Machine({message,error,earlyWorker=null})
       if(saved&&saved.meta.cores!==cores)throw Error("Snapshot core count does not match the worker topology");
       if(cores===4&&!globalThis.crossOriginIsolated)throw Error("Four cores need a cross-origin isolated server");
       const wasmUrl=Asset(cores===4?"hemu-smp.wasm":"hemu.wasm");
-      let wasmBytes,manifest,sc;
-      if(saved) {
-        wasmBytes=saved.wasm;sc={ncore:cores,globals:{g_ipi_pending:saved.meta.ipiAddr}};
-      } else {
-        [wasmBytes,manifest,sc]=await Promise.all([s?.wasm||Bytes(wasmUrl),s?.manifest||StockManifest(),
-          cores===4?(s?.sc||Bytes(Asset("hemu-smp.json")).then(b=>JSON.parse(new TextDecoder().decode(b)))):null]);
-        if(sc)sc.ncore=cores;
-      }
+      let wasmBytes=saved?.wasm,manifest;
+      if(!saved)
+        [wasmBytes,manifest]=await Promise.all([s?.wasm||Bytes(wasmUrl),s?.manifest||StockManifest()]);
       if(!Current())return false;
       g.bsp??=WorkerNew();
       g.bsp.onmessage=e=>Receive(e.data);
@@ -149,10 +143,10 @@ export function Machine({message,error,earlyWorker=null})
           };
           ap.onerror=e=>Failed("AP"+core+" worker error: "+(e.message||""),false,true);
           ap.onmessageerror=()=>Failed("AP"+core+" sent an unreadable message",false,true);
-          ap.postMessage({cmd:"init",role:"ap",core,mem,ctrl:g.ctrl,sc,wasmBytes,
+          ap.postMessage({cmd:"init",role:"ap",core,mem,ctrl:g.ctrl,sc:{ncore:cores},wasmBytes,
             heapAbi:saved?.meta.heapAbi,busProtocol:BUS_VERSION,requiredBusProtocol:saved?.meta.requiredBusProtocol});
         }
-        init.smp={mem,ctrl:g.ctrl,ipiAddr:sc.globals.g_ipi_pending,ncore:cores,busProtocol:BUS_VERSION};
+        init.smp={mem,ctrl:g.ctrl,ipiAddr:saved?.meta.ipiAddr,ncore:cores,busProtocol:BUS_VERSION};
       }
       g.bsp.postMessage(init,[options.diskBytes,...(!saved&&cores===1?[wasmBytes]:[])].filter(Boolean));
       g.initialized=true;

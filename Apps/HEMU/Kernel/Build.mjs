@@ -20,19 +20,17 @@ execFileSync(process.execPath,[fileURLToPath(new URL(
 mkdirSync(out, { recursive: true });
 DiskBuild(out);
 
-const r = compileHemu();
+const r = compileHemu({stock:true});
 StockRequired(r.bytes);
 writeFileSync(resolve(out, "hemu.wasm"), Buffer.from(r.bytes));
 console.log(`hemu.wasm: ${r.bytes.length} bytes, ${r.warnings.length} warnings`);
 for (const w of r.warnings) console.log("  warn:", w);
 
-const smp = compileHemu({ smp: true });
+const smp = compileHemu({stock:true,smp:true});
 StockRequired(smp.bytes);
 writeFileSync(resolve(out, "hemu-smp.wasm"), Buffer.from(smp.bytes));
 console.log(`hemu-smp.wasm: ${smp.bytes.length} bytes (shared memory, SMP), ${smp.warnings.length} warnings`);
-// Sidecar: the IPI mailboxes' address, which the page hands the BSP so it can drop stale boot IPIs
-// when it releases the APs (a fetched .wasm carries no compiler globals map). Everything else the
-// workers need they get from the engine's own exports (RamBase, CoreAttach, RunCore).
+// Older workers read this sidecar. Current engines clear their mailboxes in CoreRelease.
 const sidecar = { globals: { g_ipi_pending: Number(smp.globals.get("g_ipi_pending").addr) } };
 writeFileSync(resolve(out, "hemu-smp.json"), JSON.stringify(sidecar, null, 1));
 console.log(`hemu-smp.json: the SMP IPI mailbox address`);

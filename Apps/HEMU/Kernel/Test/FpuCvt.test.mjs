@@ -11,7 +11,7 @@ const extra=`
 U0 ConvertBegin(U64 bits,I64 rc,I64 size,Bool trunc)
 {
   I64 op=0xDF,sub=3;
-  fsp=3;FStset(0,BitsToF64(bits));x87_sw=0;x87_cw=0x37F|(rc<<10);
+  fsp=3;FPU_ST0=bits(F64);x87_sw=0;x87_cw=0x37F|(rc<<10);
   rfl=0xAD7;reg[0]=6144;rip=4096;halted=0;
   if (size==4) op=0xDB;
   else if (size==8) sub=7;

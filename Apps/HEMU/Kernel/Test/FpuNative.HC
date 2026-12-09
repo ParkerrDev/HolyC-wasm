@@ -31,7 +31,7 @@ U0 WrMem(U64 addr,I64 size,U64 value)
   }
 }
 
-U64 SignExtTo64(U64 value,I64 size)
+I64 SignExtTo64(U64 value,I64 size)
 {
   if (size==2) return value(I16);
   if (size==4) return value(I32);
@@ -54,24 +54,24 @@ U0 FpuNative()
   U64 mem_value;
   F64 value,arg;
   for (i=0;i<8;i++) {
-    value=BitsToF64(fpu_bits[i]);
-    "BITS %016X\n",F64ToBits(value);
-    fsp=i;FStset(0,value);rg=4;rm=1;isMem=FALSE;
+    value=fpu_bits[i](F64);
+    "BITS %016X\n",value(U64);
+    fsp=i;FPU_ST0=value;rg=4;rm=1;isMem=FALSE;
     OpX87(0xD9);
-    "ABS %016X\n",F64ToBits(FStv(0));
+    "ABS %016X\n",FPU_ST0(U64);
   }
   for (i=0;i<8;i++) {
-    value=BitsToF64(fpu_bits[i]);
-    "CLASS %d %016X\n",F64NaN(value),F64ToInt(value);
+    value=fpu_bits[i](F64);
+    "CLASS %d %016X\n",FCompare(value,value)&F_PF!=0,F64ToInt(value);
     for (j=0;j<8;j++) {
-      arg=BitsToF64(fpu_bits[j]);x87_sw=0;
+      arg=fpu_bits[j](F64);x87_sw=0;
       FCmpSW(value,arg);
-      "EQ %d %016X\n",F64Eq(value,arg),x87_sw;
+      "EQ %d %016X\n",FCompare(value,arg)==F_ZF,x87_sw;
     }
     for (mode=0;mode<4;mode++) {
-      "SPECIAL %016X\n",F64ToBits(FIntRound(value,mode));
+      "SPECIAL %016X\n",FIntRound(value,mode)(U64);
       for (size=2;size<=8;size*=2) {
-	fsp=3;FStset(0,value);x87_cw=0x37F|mode<<10;x87_sw=0;
+	fsp=3;FPU_ST0=value;x87_cw=0x37F|mode<<10;x87_sw=0;
 	mem_value=0xA5A5A5A5A5A5A5A5;ea=&mem_value;
 	FIntStore(size,FALSE,TRUE);
 	"RANGE %016X %016X %d\n",mem_value,x87_sw,fsp;
@@ -83,23 +83,23 @@ U0 FpuNative()
       value=ToF64(i-8)/8.0;arg=ToF64(j+1)/4.0;
       mode=j;
       if (j>=2) mode+=2;
-      "MATH %016X\n",F64ToBits(FArith(mode,value,arg));
+      "MATH %016X\n",FArith(mode,value,arg)(U64);
     }
   for (i=-19;i<=19;i++)
     for (mode=0;mode<4;mode++)
-      "ROUND %016X\n",F64ToBits(FIntRound(ToF64(i)/2.0,mode));
+      "ROUND %016X\n",FIntRound(ToF64(i)/2.0,mode)(U64);
   for (i=0;i<8;i++) {
-    fsp=i;FStset(0,2.5);x87_cw=0x37F;
+    fsp=i;FPU_ST0=2.5;x87_cw=0x37F;
     mem_value=0;ea=&mem_value;rg=7;rm=0;isMem=TRUE;
     OpX87(0xDF);
     "STORE %016X %d\n",mem_value,fsp;
   }
   for (i=0;i<7;i++) {
-    fsp=0;FpuConst(i);
-    "CONST %016X %d\n",F64ToBits(FStv(0)),fsp;
+    fsp=0;FpuReg(0xD9,5,i);
+    "CONST %016X %d\n",FPU_ST0(U64),fsp;
   }
-  fsp=0;FStset(0,-1.0);FStset(1,1.0);FpuMath(6,3);
-  "ARG %d\n",Abs(FStv(0)-3.0*pi/4.0)<1e-13;
+  fsp=0;FPU_ST0=-1.0;FPU_ST1=1.0;FpuReg(0xD9,6,3);
+  "ARG %d\n",Abs(FPU_ST0-3.0*pi/4.0)<1e-13;
 }
 
 FpuNative;

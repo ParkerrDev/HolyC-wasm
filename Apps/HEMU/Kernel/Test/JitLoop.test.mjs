@@ -4,12 +4,13 @@ import {createHemuHost} from "../Host.js";
 import * as jit from "../Jit.js";
 
 const c=compileHemu({exports:["InitMem","LoopAddr"],extraSource:`
+U64 legacy_pc[65536];I64 legacy_cnt[65536];
 U64 LoopAddr(I64 n)
 {
   switch (n) {
     case 0:return mem;case 1:return &reg[0];case 2:return &rfl;
     case 3:return &rip;case 4:return &halted;
-    case 5:return g_jit_rip;case 6:return g_jit_n;
+    case 5:return legacy_pc;case 6:return legacy_cnt;
   }
   return 0;
 }`});
@@ -69,6 +70,10 @@ for(const size of [1,2,4,8])for(let cc=0;cc<16;cc++)
     const head=[...prefix,size===1?0x38:0x39,0xD1];
     Compare(Loop([0x48,0xFF,0xC1],{head,cc}),0,1,{regs:{1:left,2:right},auto:true});
   }
+// A memory BTS and a flag-only STD can stay in the loop; both must retire
+// and leave their memory/register effects exactly where Step puts them.
+for(const limit of [0,1,17,1025])
+  Compare(Loop([0x0F,0xBA,0x2B,0x07,0xFD,0x48,0xFF,0xC1]),limit,3);
 // A body may consume the header's deferred CF before its next full writer.
 for(const limit of [0,1,17,1025])
   Compare(Loop([0x48,0xFF,0xC0,0x48,0x11,0xC3,0x48,0xFF,0xC1]),limit,3);
@@ -78,6 +83,11 @@ for(const limit of [0,1,31,1025]) {
   Compare(Loop([0xC6,0x03,0xAA,0x66,0xFF,0xC0,0x48,0xFF,0xC1]),limit,3);
   Compare(Loop([0x48,0x01,0x03,0x48,0x83,0xC1,1]),limit,2);
 }
+//A skipped MOV or REP LODS must retain the incoming full register.
+for(const limit of [0,3])
+  Compare(Loop([0xB8,7,0,0,0,0x48,0xFF,0xC1]),limit,2);
+for(const prefix of [[],[0x48]])
+  Compare([0xF3,...prefix,0xAD],0,1,{compiled:1,expected:1,regs:{1:0,6:data}});
 // The loop writes a new immediate into its header. The next iteration must
 // invalidate the old trace with the completed body and RIP visible to Step.
 const self=Loop([0xC6,0x03,3,0x48,0xFF,0xC0,0x48,0xFF,0xC1],{head:[0x48,0x83,0xF9,7]});

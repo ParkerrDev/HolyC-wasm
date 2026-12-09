@@ -22,7 +22,7 @@ const a=Array.from({length:8},(_,n)=>Number(ex.RigAddr(BigInt(n)))),
       get=at=>dv.getBigUint64(at,true);
 jit.jitState(a[1],a[2],a[3],a[0],ex.memory,ex.RdMem,ex.WrMem);
 jit.jitX87(a[4],a[5],a[6]);jit.jitSeg(0,0,0,a[7],0,0);
-function Start(code,{flags=0xAD7,rc=0,value=-2.5,top=3,regs={}}={})
+function Start(code,{flags=0xAD7,rc=0,value=-2.5,valueBits,top=3,regs={},operand=0xB7F}={})
 {
   u8.fill(0,a[0]+4096,a[0]+8192);u8.set([...code,0xF4],a[0]+4096);
   for (let i=0;i<16;i++) put(a[1]+i*8,0xFEDCBA9876543210n+BigInt(i));
@@ -30,7 +30,8 @@ function Start(code,{flags=0xAD7,rc=0,value=-2.5,top=3,regs={}}={})
   for(const [r,v]of Object.entries(regs))put(a[1]+Number(r)*8,v);
   put(a[2],flags);put(a[3],4096);put(a[5],top);put(a[6],0);put(a[7],0x37F|(rc<<10));
   for(let i=0;i<8;i++)dv.setFloat64(a[4]+i*8,i==top?value:i+0.25,true);
-  put(a[0]+6144,0xB7F);
+  if(valueBits!==undefined)put(a[4]+top*8,valueBits);
+  put(a[0]+6144,operand);
 }
 function State()
 {
@@ -44,12 +45,15 @@ function Compare(code,steps,opt,check,executed=steps)
   check?.();Start(code,opt);jit.jitReset();
   assert.equal(jit.jitCompile(4096),steps,"all instructions compile: "+code);
   assert.equal(jit.jitRun(4096),executed);
-  assert.deepEqual(State(),expected,"primitive parity: "+code+" "+JSON.stringify(opt));
+  assert.deepEqual(State(),expected,"primitive parity: "+code+" "+JSON.stringify(opt,(_,v)=>typeof v==="bigint"?v.toString():v));
   check?.();count++;
 }
 for(let top=0;top<8;top++)for(let k=0;k<7;k++)Compare([0xD9,0xE8+k],1,{top});
 for(let rc=0;rc<4;rc++)for(const value of [-0,-0.49,0.49,-1.5,1.5,-2.5,2.5,2.9,-2.9,1e30,Infinity,NaN])
   Compare([0xD9,0xFC],1,{rc,value});
+// FRNDINT passes indefinite and already-integral bit patterns through unchanged.
+for(let rc=0;rc<4;rc++)for(const valueBits of [0x7ff0000000000012n,0xfff0000000000042n,0x7ff8000000000007n,0x4330000000000001n])
+  Compare([0xD9,0xFC],1,{rc,valueBits},()=>assert.equal(get(a[4]+3*8),valueBits));
 Compare([0xD9,0x2B],1,{},()=>assert.equal(get(a[7]),0xB7Fn));
 Compare([0xD9,0x3B],1,{rc:2},()=>assert.equal(dv.getUint16(a[0]+6144,true),0xB7F));
 // A preceding compare's deferred flags must survive rounding and integer stores.
@@ -100,4 +104,21 @@ for(const prefix of [[0x48,0xFF,0xC0],[0x48,0xC1,0xE0,1],[0x48,0x01,0xC8]]) {
   Compare([...prefix,0x48,0xF7,0xF3],2,{regs:{0:17,1:9,2:0,3:3}});
   Compare([...prefix,0x48,0xF7,0xF3],2,{regs:{0:17,1:9,2:0,3:0}},undefined,1);
 }
+// RIP-relative addressing starts after the trailing immediate. Results for these
+// byte sequences were checked on x86-64 with the operand at the target address.
+const ripOperand={operand:0x1122334455667788n,regs:{0:0x1020304050607080n}};
+for(const [op,result] of [[0xA4,0x9119A22AB33BC408n],[0xAC,0x0022446688AACCEFn]]) {
+  Start([0x48,0x0F,op,0x05,0xF7,0x07,0,0,7],ripOperand);ex.Step();
+  assert.equal(get(a[0]+6144),result);
+  assert.equal(get(a[3]),4105n);
+}
+Compare([0x66,0x48,0x69,0x05,0xF4,0x07,0,0,0xF7,0xFF,0xFF,0xFF],1,ripOperand,
+  ()=>assert.equal(get(a[1]),0x65CC3298FF65CC38n));
+//CWD preserves the upper 48 bits of RDX. CDQ clears its upper dword.
+for(const [prefix,width] of [[[0x66],16],[[],32],[[0x48],64],[[0x66,0x48],64]])
+  for(const acc of [0x8000n,0x80000000n,0x8000000000000000n,0xFFFFFFFFFFFFFFFFn]) {
+    const old=0x0123456789ABCDEFn,fill=BigInt.asIntN(width,acc)<0n?-1n:0n;
+    const dx=BigInt.asUintN(width,fill)|(width===16?old&~0xFFFFn:0n);
+    Compare([...prefix,0x99],1,{regs:{0:acc,2:old}},()=>assert.equal(get(a[1]+16),dx));
+  }
 console.log(`${count} JIT primitive checks: x87 control/round/constants, partial/deferred flag chains, all CMOV/SET conditions and widths.`);

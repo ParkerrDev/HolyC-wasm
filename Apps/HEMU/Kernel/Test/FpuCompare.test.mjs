@@ -8,7 +8,7 @@ import * as jit from "../Jit.js";
 const extra=`
 U0 CompareBegin(I64 op,I64 sub,I64 slot,I64 top,U64 arg1,U64 arg2,U64 cw,U64 flags)
 {
-  fsp=top;FStset(0,arg1(F64));FStset(slot,arg2(F64));
+  fsp=top;FPU_ST0=arg1(F64);fpr[(fsp+slot)&7]=arg2(F64);
   x87_sw=0x4700;x87_cw=cw;rfl=flags;rip=4096;halted=0;
   mem[4096]=op;mem[4097]=0xC0+sub*8+slot;mem[4098]=0xF4;
 }

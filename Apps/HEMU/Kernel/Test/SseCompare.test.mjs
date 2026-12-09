@@ -43,4 +43,18 @@ for(const row of readFileSync(new URL('./SseCompareOracle.txt',import.meta.url),
     assert.equal(Get(9),4100n);count++;
   }
 }
+// On x86-64, MOVSS from memory clears the upper 96 bits. Register MOVSS
+// preserves them. Packed MOVDQA copies all 128 bits in its encoded direction.
+const code=new Uint8Array(ex.memory.buffer,Number(Get(0))+4096,4);
+for(const [prefix,op,modrm,lo,hi] of [
+  [0xF3,0x10,0x03,0x54433221n,0n],
+  [0xF3,0x10,0xC1,0x1122334454433221n,0x123456789ABCDEF0n],
+  [0x66,0x6F,0xC1,0x9887766554433221n,0xFEDCBA9876543210n]
+]) {
+  ex.SseBegin(0n,0n,0x1122334455667788n,0x9887766554433221n,0xAD7n);
+  code.set([prefix,0x0F,op,modrm]);ex.Step();
+  assert.deepEqual([Get(4),Get(5),Get(6),Get(7)],
+    [lo,hi,0x9887766554433221n,0xFEDCBA9876543210n]);
+  assert.equal(Get(8),0xAD7n);assert.equal(Get(9),4100n);
+}
 console.log(`SSE compare: ${count} physical flags/operand comparisons; both zeros, NaNs and infinities, memory/register operands. MXCSR exception delivery remains outside this fixture.`);

@@ -1,4 +1,6 @@
 //The native instruction fixture has private RAM and no display or disk.
+#define HemuLog Print
+
 I64 MyCore()
 {
   return 0;
@@ -96,7 +98,7 @@ U0 __jit_seg(U64 *,U64 *,U64 *,U64 *,U64 *,U64 *)
 {
 }
 
-U0 __jit_chain(U64 *,I64 *,Bool *,U8 *)
+U0 __jit_slots(U8 *,Bool *,U8 *)
 {
 }
 

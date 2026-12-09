@@ -1,10 +1,11 @@
-// Legacy embedded-module formatter and terminal DolDoc presentation.
+// Host console formatting and terminal DolDoc presentation.
 //
 // Reads a NUL-terminated format string and a marshalled argument buffer from
 // linear memory and renders text. Supports the common HolyC format codes and
 // DolDoc inline color commands ($RED$, $FG$, $BG,n$, $$ -> literal $, etc.).
 //
-// Argument buffer: ARG_SLOT bytes per arg at ARG_BUF + i*ARG_SLOT:
+// HolyC argv has eight bytes per argument. Legacy modules use a tagged
+// buffer of ARG_SLOT bytes per argument at ARG_BUF + i*ARG_SLOT:
 //   [0..8)  i64 tag (0=int, 1=float)
 //   [8..16) i64 (two's complement) or f64 bits
 import { ARG_BUF, ARG_SLOT, TAG_FLT } from "../abi.js";
@@ -29,7 +30,8 @@ export function bytesToLatin1(bytes) {
 }
 
 class ArgReader {
-  constructor(mem, nargs) {
+  constructor(mem, nargs, argv) {
+    this.argv=argv;
     this.dv = new DataView(mem.buffer);
     this.n = nargs;
     this.i = 0;
@@ -37,6 +39,7 @@ class ArgReader {
   hasNext() { return this.i < this.n; }
   nextInt() {
     if (this.i >= this.n) return 0n;
+    if (this.argv!==undefined) return this.dv.getBigInt64(this.argv+8*this.i++,true);
     const base = ARG_BUF + this.i * ARG_SLOT;
     const tag = this.dv.getBigInt64(base, true);
     const v = tag === BigInt(TAG_FLT)
@@ -47,6 +50,7 @@ class ArgReader {
   }
   nextFloat() {
     if (this.i >= this.n) return 0;
+    if (this.argv!==undefined) return this.dv.getFloat64(this.argv+8*this.i++,true);
     const base = ARG_BUF + this.i * ARG_SLOT;
     const tag = this.dv.getBigInt64(base, true);
     const v = tag === BigInt(TAG_FLT)
@@ -89,7 +93,7 @@ function fmtFloat(x, prec) {
 // ANSI color escapes (for terminal) controlled by `ansi`.
 export function format(fmtBytes, mem, nargs, opts = {}) {
   const ansi = opts.ansi !== false;
-  const args = new ArgReader(mem, nargs);
+  const args = new ArgReader(mem, nargs, opts.argv);
   const u8 = new Uint8Array(mem.buffer);
   let out = "";
   const fmt = fmtBytes;

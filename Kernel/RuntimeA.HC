@@ -327,20 +327,6 @@ public I64 SqrI64(I64 i)
   return i*i;
 }
 
-public I64 Bsf(I64 bit_field_val)
-{//First set bit from the low end; -1 for zero.
-  if (!bit_field_val)
-    return -1;
-  return __ctz(bit_field_val);
-}
-
-public I64 Bsr(I64 bit_field_val)
-{//First set bit from the high end; -1 for zero.
-  if (!bit_field_val)
-    return -1;
-  return 63-__clz(bit_field_val);
-}
-
 public Bool Bt(U8 *bit_field,I64 bit)
 {//Test a bit in memory.
   return ToBool(bit_field[bit>>3]&1<<(bit&7));
@@ -442,17 +428,11 @@ public I64 CeilI64(I64 num,I64 to)
   return num-num%to-to;
 }
 
-#define LIN_CONGRUE_A 6364136223846793005
-#define LIN_CONGRUE_C 1442695040888963407
-
 public U64 RandU64()
-{//V5.03 Kernel/KMathB.HC recurrence, with per-task state.
-  I64 res=Fs->rand_seed;
-  res=LIN_CONGRUE_A*res^(res&0xFFFFFFFF0000)>>16+LIN_CONGRUE_C;
-  if (!Bt(&Fs->task_flags,TASKf_NONTIMER_RAND))
-    res^=GetTSC;
-  Fs->rand_seed=res;
-  return res;
+{
+  U64 v=RandSeedMix(Fs->rand_seed);
+  if (!Bt(&Fs->task_flags,TASKf_NONTIMER_RAND)) v^=GetTSC;
+  return Fs->rand_seed=v;
 }
 
 public I64 RandI64()

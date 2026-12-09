@@ -7,19 +7,19 @@ import {createHemuHost} from '../Host.js';
 import * as jit from '../Jit.js';
 const extra=`
 U0 FpuBegin(F64 value,U64 status) {
-  fsp=3; FStset(0,value); x87_sw=status; rfl=0xAD7;
+  fsp=3; FPU_ST0=value; x87_sw=status; rfl=0xAD7;
   reg[0]=0x123456789ABC0000; rip=4096; halted=0;
   mem[4096]=0xD9; mem[4097]=0xE4; mem[4098]=0xDF; mem[4099]=0xE0; mem[4100]=0xF4;
 }
 U0 FpuArithBegin(U64 op,U64 modrm,F64 a,F64 b,I64 top) {
-  fsp=top; FStset(0,a); FStset(modrm&7,b); x87_sw=0; rfl=0xAD7; rip=4096; halted=0;
+  fsp=top; FPU_ST0=a; fpr[(fsp+(modrm&7))&7]=b; x87_sw=0; rfl=0xAD7; rip=4096; halted=0;
   mem[4096]=op;mem[4097]=modrm;mem[4098]=0xF4;
 }
-F64 FpuValue(I64 slot){return FStv(slot);}
+F64 FpuValue(I64 slot){return fpr[(fsp+slot)&7];}
 U64 FpuProbe(I64 n) {
   switch(n) {
     case 0:return x87_sw; case 1:return reg[0]; case 2:return rfl; case 3:return fsp;
-    case 4:return F64ToBits(FStv(0)); case 5:return mem; case 6:return &reg[0];
+    case 4:return FPU_ST0(U64); case 5:return mem; case 6:return &reg[0];
     case 7:return &rfl; case 8:return &rip; case 9:return &fpr[0];
     case 10:return &fsp; case 11:return &x87_sw;
   }
