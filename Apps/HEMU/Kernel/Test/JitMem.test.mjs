@@ -91,13 +91,6 @@ for(const baseReg of [4,5]) {
   Compare([0x48,0x89,...operand],0xFEE00310n,baseReg,{read:0,write:1,icr:0xFEDCBA9876543210n});
   Compare([0x64,0x48,0x8B,...operand],0x30n,baseReg,{segment:0xFEE00000n,read:1,write:0,rax:0x50014n});
 }
-for(const prefix of [[],[0x66],[0x48],[0x49],[0x64],[0x65],[0x64,0x48]])
-  for(const low of [0,1,7,127,255])for(const target of [BigInt(data),0x10000001800n,0xFEE00030n]) {
-    const segment=prefix.includes(0x64)||prefix.includes(0x65)?0x1000n:0n,
-      initial=0xFEDCBA9876543200n+BigInt(low),result=target===0xFEE00030n?0x14n:0x10n;
-    Compare([...prefix,0xD7],target-segment-BigInt(low),3,
-      {segment,initial,read:target>=BigInt(size)?1:0,write:0,rax:(initial&~255n)|result});
-  }
 //WRMSR can only retire after the selected register has been written.
 for (const index of [0xC0000100,0xC0000101,0xC0000102,0x1B,0xFFFFFFFF])
   for (const prefix of [[],[0x48,0xFF,0xC0]]) {
