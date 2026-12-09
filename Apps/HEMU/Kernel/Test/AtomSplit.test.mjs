@@ -41,13 +41,13 @@ U0 SplitBegin(U64 acc,U64 arg,U64 flags,U64 addr,I64 cores)
   reg[0]=acc;reg[2]=arg;reg[3]=0x0123456789ABCDEF;
   reg[1]=0xFEDCBA9876543210;reg[7]=addr;
   rip=4096;rfl=flags;halted=g_badop=0;g_ncore=cores;
-  pic[0].base=0x20;pic[0].mask=pic[0].isr=0;pic[0].irr=1;irq_count=0;
+  pic[0].base=0x20;pic[0].mask=pic[0].isr=0;pic[0].irr=1;
 }
 U64 SplitAddr(I64 n)
 {
   switch (n) {
     case 0:return reg;case 1:return &rfl;case 2:return &rip;
-    case 3:return &halted;case 4:return &irq_count;
+    case 3:return &halted;case 4:return &pic[0].isr;
     case 5:return &pic[0].irr;case 6:return &mem_size;
   }
   return 0;
