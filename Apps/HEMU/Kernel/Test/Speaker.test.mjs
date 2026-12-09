@@ -17,13 +17,13 @@ if(process.argv.includes("--record")) {
   writeFileSync(fixture,JSON.stringify({backend:result.backend,sourceHash:hash(source),values},null,2)+"\n");
   console.log("Native speaker gates:",result.evidence);
 }
-const expected=JSON.parse(readFileSync(fixture)),h=await GuestHarness({exports:["IoIn","DevRst"]});
+const expected=JSON.parse(readFileSync(fixture)),h=await GuestHarness({exports:["IoInWidth","DevRst"]});
 assert.equal(hash(source),expected.sourceHash);
 await h.Exec(source.toString("latin1"));
 const address=name=>Number(h.ex.GuestVar(h.Name(name))),base=address("speaker_read"),count=address("speaker_count");
 assert.ok(base>0&&count>0);assert.equal(h.gx.rd64(count),expected.values.length);
 assert.deepEqual(expected.values.map((_,i)=>h.gx.rd64(base+i*8)),expected.values,
   "actual guest IN/OUT and native Snd read-modify-write match original QEMU");
-assert.equal(h.ex.IoIn(0x61n)&3n,0n,"Snd stops both gates");
-h.ex.DevRst();assert.equal(h.ex.IoIn(0x61n)&3n,0n,"reset clears both gates");
+assert.equal(h.ex.IoInWidth(0x61n,1n)&3n,0n,"Snd stops both gates");
+h.ex.DevRst();assert.equal(h.ex.IoInWidth(0x61n,1n)&3n,0n,"reset clears both gates");
 console.log(`${expected.values.length} original-QEMU port0x61 gate reads match HEMU, including native Snd stop/restart and reset.`);

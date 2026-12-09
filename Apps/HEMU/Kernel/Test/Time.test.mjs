@@ -3,7 +3,7 @@ import {compileHemu} from "../Compile.js";
 import {createHemuHost} from "../Host.js";
 
 const r=compileHemu({exports:["InitMem","TimeRst","TimeFrame","TimeRun",
-      "TimeAdd","TscRead","IoOut","IoIn","Run","RunCore","RigInit",
+      "TimeAdd","TscRead","IoOutWidth","IoInWidth","Run","RunCore","RigInit",
       "RigClock","RigCount"],extraSource:`
 #include "CpuRst"
 U0 RigInit()
@@ -53,14 +53,14 @@ for (let n=0;n<10000;n++)
 assert.equal(ex.RigClock(0n),elapsed,"reading TSC cannot speed up time");
 
 ex.TimeRst();
-ex.IoOut(0x43n,0x34n);
-ex.IoOut(0x40n,0xA9n);
-ex.IoOut(0x40n,0x04n);
+ex.IoOutWidth(0x43n,0x34n,1n);
+ex.IoOutWidth(0x40n,0xA9n,1n);
+ex.IoOutWidth(0x40n,0x04n,1n);
 ex.TimeAdd(500000n);
-ex.IoOut(0x43n,0n);
-const lo=ex.IoIn(0x40n);
+ex.IoOutWidth(0x43n,0n,1n);
+const lo=ex.IoInWidth(0x40n,1n);
 ex.TimeAdd(200000n);
-const hi=ex.IoIn(0x40n);
+const hi=ex.IoInWidth(0x40n,1n);
 assert.equal(lo+(hi<<8n),1193n-596n,"both latch bytes describe one instant");
 assert.equal(ex.RigClock(2n)&1n,0n,"PIT cannot interrupt early");
 ex.TimeAdd(300000n);

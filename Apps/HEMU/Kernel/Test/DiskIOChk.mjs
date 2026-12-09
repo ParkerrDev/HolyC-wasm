@@ -12,11 +12,11 @@ for(const port of [0x1f0,0x170])for(const width of [2,4]){
  const out=(p,v,w=1)=>ex.IoOutWidth(BigInt(p),BigInt(v),BigInt(w));
  const data=Uint8Array.from({length:1024},(_,i)=>(i*37+(i>>3)+width+port)&255),view=new DataView(data.buffer);
  const command=(op)=>{out(port+2,2);out(port+3,7);out(port+4,0);out(port+5,0);out(port+7,op);};
- command(0x34);
+ command(0x39);
  for(let i=0;i<data.length;i+=width)out(port,width===4?view.getUint32(i,true):view.getUint16(i,true),width);
  assert.equal(sectors.size,2,'a complete transfer must reach the host disk');
  assert.deepEqual(sectors.get(7),data.slice(0,512));assert.deepEqual(sectors.get(8),data.slice(512));
- command(0x24);
+ command(0x29);
  const actual=new Uint8Array(1024),result=new DataView(actual.buffer);
  for(let i=0;i<actual.length;i+=width){const value=Number(ex.IoInWidth(BigInt(port),BigInt(width)));if(width===4)result.setUint32(i,value,true);else result.setUint16(i,value,true);}
  assert.deepEqual(actual,data,'reads must preserve all low and high words');sectors.clear();
@@ -32,7 +32,7 @@ assert.deepEqual([0,1,2].map(()=>Number(ex.IoInWidth(0x3c9n,1n))),[63,0,21]);
 console.log('VGA DAC: standard palette, sequential reads and writes, host color updates passed.');
 
 // A reset during a command must not leak a reply, transfer or tone into the next boot.
-out(0x1f2,1);out(0x1f3,7);out(0x1f4,0);out(0x1f5,0);out(0x1f7,0x34);
+out(0x1f2,1);out(0x1f3,7);out(0x1f4,0);out(0x1f5,0);out(0x1f7,0x39);
 ex.IoOutWidth(0x1f0n,0xabcdn,2n);
 out(0x64,0xd4);out(0x60,0xff);ex.InjectKey(0x1en);
 out(0x43,0xb6);out(0x42,0xa9);out(0x42,4);out(0x61,3);

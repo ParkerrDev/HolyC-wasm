@@ -3,8 +3,8 @@ import {compileHemu} from "../Compile.js";
 import {createHemuHost} from "../Host.js";
 import {KeyQueue} from "../KeyQueue.js";
 
-const c=compileHemu({exports:["TimeRst","KbdRst","InjectKey","TimeAdd","IoOut","IoIn","KeyRead","KeyClock"],
-  extraSource:`I64 KeyRead() {if (kbd_qh==kbd_qt) return -1;return IoIn(0x60);}
+const c=compileHemu({exports:["TimeRst","KbdRst","InjectKey","TimeAdd","IoOutWidth","IoInWidth","KeyRead","KeyClock"],
+  extraSource:`I64 KeyRead() {if (kbd_qh==kbd_qt) return -1;return IoInWidth(0x60,1);}
 U64 KeyClock() {return tsc;}`});
 assert.deepEqual(c.warnings,[]);
 const host=createHemuHost(),{instance}=await WebAssembly.instantiate(c.bytes,{env:host.env}),ex=instance.exports;
@@ -28,8 +28,8 @@ assert.deepEqual(Drain(),[0xE0,0x4D],"last key repeats with its E0 prefix");
 Send([0xE0,0xCD]);Drain();
 ex.TimeAdd(1000000000n);
 assert.deepEqual(Drain(),[],"its break cancels repeat");
-ex.IoOut(0x60n,0xF3n);ex.IoOut(0x60n,0x7Fn);
-assert.equal(ex.IoIn(0x60n),0xFAn);assert.equal(ex.IoIn(0x60n),0xFAn);
+ex.IoOutWidth(0x60n,0xF3n,1n);ex.IoOutWidth(0x60n,0x7Fn,1n);
+assert.equal(ex.IoInWidth(0x60n,1n),0xFAn);assert.equal(ex.IoInWidth(0x60n,1n),0xFAn);
 Send([0x30]);Drain();
 ex.TimeAdd(999000000n);assert.deepEqual(Drain(),[]);
 ex.TimeAdd(1000000n);assert.deepEqual(Drain(),[0x30]);
