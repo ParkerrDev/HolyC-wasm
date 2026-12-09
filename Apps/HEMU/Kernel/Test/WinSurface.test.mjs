@@ -3,8 +3,8 @@ import {compileHemu} from "../Compile.js";
 import {createHemuHost,CpuFaultText} from "../Host.js";
 import * as jit from "../Jit.js";
 
-const compiled=compileHemu({exports:["InitMem","Run","IoIn","IoOut",
-  "CaptureFrom","VideoCapture","TimeFrame","SurfaceInit","SurfaceState","SurfaceCapture","SurfaceJit"],extraSource:`
+const compiled=compileHemu({exports:["InitMem","Run","IoInWidth","IoOutWidth",
+  "CaptureBuf","VideoCapture","TimeFrame","SurfaceInit","SurfaceState","SurfaceCapture","SurfaceJit"],extraSource:`
 U0 SurfaceInit(I64 flags=0,I64 pc=4096)
 {
   Reset;
@@ -78,7 +78,7 @@ async function Machine(code,{allow=true,jitted=false,flags=0}={})
   assert.equal(ex.WinSurfaceActive(),0n);
   assert.deepEqual(m.Trace(),{locks:1,unlocks:1,locked:false},
     "screen capture hooks and a nonzero OUT cannot release the surface hold");
-  ex.IoOut(0x5047n,0n);
+  ex.IoOutWidth(0x5047n,0n,1n);
   assert.equal(m.Trace().unlocks,1,"an unmatched OUT does not release somebody else's barrier");
   ex.Run(8n);
   assert.equal(ex.SurfaceState(0n),8n,"ordinary execution returns to the original budget rule");
@@ -134,8 +134,8 @@ for (const tail of [[0xD9,0xD1],[0xF4],[0xFB],[0xEB,0xFE]]) {
   if (bound) assert.equal(count-ex.SurfaceState(4n),32000000n,
     "even a hot JIT loop cannot exceed the fixed transaction cap");
   for (let i=0;i<3;i++) ex.Run(count+1000n);
-  ex.IoOut(0x5047n,0n);
-  ex.CaptureFrom(16384n);ex.VideoCapture();ex.Run(count+1000n);
+  ex.IoOutWidth(0x5047n,0n,1n);
+  ex.CaptureBuf(16384n,0n);ex.VideoCapture();ex.Run(count+1000n);
   assert.equal(ex.SurfaceState(0n),count);
   assert.equal(ex.SurfaceState(1n),pc);
   assert.equal(ex.WinSurfaceActive(),1n);

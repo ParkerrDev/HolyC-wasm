@@ -3,7 +3,7 @@ import {compileHemu} from "../Compile.js";
 import {compileHolyC} from "../../../../src/compiler.js";
 import {createHemuHost} from "../Host.js";
 
-const r=compileHemu({exports:["IoOut","TimeAdd","SoundClock"],extraSource:`
+const r=compileHemu({exports:["IoOutWidth","TimeAdd","SoundClock"],extraSource:`
 U0 SoundClock(U64 ns)
 {
   tsc=ns;
@@ -15,13 +15,13 @@ const module=new WebAssembly.Module(r.bytes),events=[],host=createHemuHost({snd:
 host.attach(inst);ex.__rt_init();
 const origin=0x8000000000000001n;
 ex.SoundClock(origin);
-ex.IoOut(0x43n,0xB6n);ex.IoOut(0x42n,0xA9n);ex.IoOut(0x42n,4n);
-ex.IoOut(0x61n,3n);ex.TimeAdd(7142857n);ex.IoOut(0x61n,0n);
-ex.TimeAdd(7142857n);ex.IoOut(0x61n,3n);
+ex.IoOutWidth(0x43n,0xB6n,1n);ex.IoOutWidth(0x42n,0xA9n,1n);ex.IoOutWidth(0x42n,4n,1n);
+ex.IoOutWidth(0x61n,3n,1n);ex.TimeAdd(7142857n);ex.IoOutWidth(0x61n,0n,1n);
+ex.TimeAdd(7142857n);ex.IoOutWidth(0x61n,3n,1n);
 assert.deepEqual(events,[[0,origin],[1193182/1193,origin],[0,origin+7142857n],[1193182/1193,origin+14285714n]]);
 assert.equal(BigInt.asUintN(64,ex.TscRead()),origin+14285714n,"timestamp observation never changes guest time");
 const frequencies=[];host.state.snd={tone:hz=>frequencies.push(hz)};
-ex.IoOut(0x61n,0n);assert.deepEqual(frequencies,[0],"existing frequency-only callbacks remain valid");
+ex.IoOutWidth(0x61n,0n,1n);assert.deepEqual(frequencies,[0],"existing frequency-only callbacks remain valid");
 
 const legacy=compileHolyC('__snd(440.0);',{filename:"LegacySound.HC",lenient:false}),old=[];
 assert.deepEqual(legacy.warnings,[]);

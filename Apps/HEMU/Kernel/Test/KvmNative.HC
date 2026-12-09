@@ -1,3 +1,4 @@
+#define MMIO_HPET 0xFED00000
 //Linux supplies memory and the host calls. Exercise its HolyC device profile
 //under the original compiler with a deterministic clock and small guest RAM.
 U8 mem[155648];
@@ -66,10 +67,10 @@ U0 KvmProbe()
   KvmPortOut(0x3C4,2,1);KvmPortOut(0x3C5,1,1);
   KvmPortOut(0xE9,'Z',4);KvmPortOut(0x92,1,1);
   if (kvm_frames!=1 || kvm_dbg!='Z' || kvm_resets!=1) throw('KvmPorts');
-  KvmPortOut(0x1F2,1,1);KvmPortOut(0x1F3,3,1);KvmPortOut(0x1F7,0x24,1);
-  "%016X %016X %016X\n",KvmPortIn(0x1F7,1),KvmPortIn(0x1F0,4),pix[0];
-  KvmPortOut(0x64,0xAA,1);KvmPortOut(0x70,9,1);
-  "%016X %016X %016X\n",KvmPortIn(0x60,1),KvmPortIn(0x71,1),KvmMmioRead(0xFED000F0);
+  KvmPortOut(0x1F2,1,1);KvmPortOut(0x1F3,3,1);KvmPortOut(0x1F7,0x29,1);
+  "%016X %016X %016X\n",IsaIn(0x1F7,1),IsaIn(0x1F0,4),pix[0];
+  KvmPortOut(0x64,0x20,1);KvmPortOut(0x70,9,1);
+  "%016X %016X %016X\n",IsaIn(0x60,1),IsaIn(0x71,1),KvmMmioRead(0xFED000F0);
   for (i=0;i<5;i++) {
     KvmSpeaker(samples,sizeof(samples),kvm_divisors[i],i!=2);
     for (j=0;j<sizeof(samples);j++) sum=sum*33+samples[j];

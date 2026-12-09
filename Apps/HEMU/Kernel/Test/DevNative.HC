@@ -54,6 +54,16 @@ U0 __host_disk_wr(I64 lba,I64 cnt,U8 *buf)
 
 #include "Dev"
 
+U64 IoIn(U64 port)
+{
+  return IoInWidth(port,2);
+}
+
+U0 IoOut(U64 port,U64 v)
+{
+  IoOutWidth(port,v,2);
+}
+
 U0 DevAtaCmd(I64 port,U64 lba,I64 cnt,I64 cmd)
 {
   IoOut(port+2,cnt>>8);
@@ -86,8 +96,7 @@ U0 DevProbe()
     IoOut(0x3C8,i);
     IoOut(0x3C9,i);IoOut(0x3C9,63);IoOut(0x3C9,21);
     IoOut(0x3C7,i);
-    "%016X %016X %016X %016X\n",IoIn(0x3C9),IoIn(0x3C9),
-	  IoIn(0x3C9),IoIn(0x3C8);
+    "%016X %016X %016X\n",IoIn(0x3C9),IoIn(0x3C9),IoIn(0x3C9);
   }
   for (i=0;i<128;i++) {
     IoOut(0x70,i|0x80);
@@ -108,15 +117,11 @@ U0 DevProbe()
     }
   }
   DevRst;
-  IoOut(0x64,0xAA);DevDump;
-  IoOut(0x64,0xA9);DevDump;
-  IoOut(0x64,0xAB);DevDump;
   IoOut(0x64,0x20);DevDump;
   IoOut(0x64,0x60);IoOut(0x60,0x47);DevDump;
   IoOut(0x64,0xD4);IoOut(0x60,0xFF);DevDump;DevDump;
   IoOut(0x64,0xD4);IoOut(0x60,0xF2);DevDump;
   IoOut(0x60,0xF3);IoOut(0x60,0x7F);DevDump;
-  IoOut(0x60,0xFF);DevDump;
   InjectKey(0xE0);InjectKey(0x4D);DevDump;
   ms_bytes[0]=8;ms_bytes[1]=0x7F;ms_bytes[2]=0x80;ms_left=3;
   DevDump;DevDump;
@@ -132,7 +137,7 @@ U0 DevProbe()
   for (port=0x170;port<=0x1F0;port+=0x80)
     for (width=2;width<=4;width*=2) {
       for (cnt=0;cnt<=257;cnt+=257) {
-	DevAtaCmd(port,lba,cnt,0x24);
+	DevAtaCmd(port,lba,cnt,0x29);
 	"%016X %016X %016X ",dev_lba,dev_count,IoIn(port+7);
 	sum=0;
 	for (i=0;i<dev_count*512;i+=width)
@@ -140,9 +145,7 @@ U0 DevProbe()
 	"%016X %016X\n",sum,IoIn(port+7);
       }
       for (cmd=0;cmd<256;cmd++) {
-	if (cmd==0x20 || cmd==0x21 || cmd==0x24 || cmd==0x29 ||
-	      cmd==0xC4 || cmd==0x30 || cmd==0x34 || cmd==0x39 ||
-	      cmd==0xC5) {
+	if (cmd==0x29 || cmd==0xC4 || cmd==0x39 || cmd==0xC5) {
 	  DevAtaCmd(port,lba,2,cmd);
 	  for (i=0;i<1024;i+=width)
 	    if (ata_wr) IoOutWidth(port,value+i,width);
@@ -151,14 +154,14 @@ U0 DevProbe()
 		dev_writes,dev_sum;
 	}
       }
-      DevAtaCmd(port,7,1,0x34);
+      DevAtaCmd(port,7,1,0x39);
       IoOutWidth(port,0xABCD,width);
       IoOut(port+7,0);
       "%016X %016X\n",IoIn(port+7),dev_writes;
     }
   IoOut(0x64,0xD4);IoOut(0x60,0xFF);
   IoOut(0x60,0xF3);IoOut(0x60,0x7F);InjectKey(0x1E);
-  DevAtaCmd(0x1F0,9,1,0x34);
+  DevAtaCmd(0x1F0,9,1,0x39);
   IoOutWidth(0x1F0,0xABCD,2);
   IoOut(0x61,3);
   DevRst;
