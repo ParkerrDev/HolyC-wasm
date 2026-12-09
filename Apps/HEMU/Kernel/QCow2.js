@@ -32,7 +32,7 @@ async function Ready() {
 function Use(disk,Run) {
   const prev=current,sp=ex.__sp.value;current=disk;
   try {return Run();}
-  finally {current=prev;ex.__sp.value=sp;if(!prev){ex.DskTmpDel();output=null;}}
+  finally {current=prev;ex.__sp.value=sp;if(!prev){ex.DskRelease(0n);output=null;}}
 }
 function StringPut(value) {
   const ptr=ex.DskTmp(BigInt((value.length+1)*2)),out=new Uint16Array(ex.memory.buffer,Number(ptr),value.length+1);
@@ -98,7 +98,7 @@ export async function makeSparse(virtualSize,chunks) {
   return Disk(null,virtualSize,0,0,chunks);
 }
 export function fat32List(disk,path="Home") {
-  return Use(disk,()=>{output=[];ex.FatLst(BigInt(disk.virtualSize),StringPut(path));return output;});
+  return Use(disk,()=>{output=[];ex.FatRead(BigInt(disk.virtualSize),StringPut(path),0n);return output;});
 }
 export function fat32Read(disk,path,filename) {
   return Use(disk,()=>{
@@ -109,7 +109,6 @@ export function fat32Upload(disk,filename,bytes,path="Home") {
   return Use(disk,()=>{
     const p=StringPut(path),name=StringPut(filename),buf=ex.DskTmp(BigInt(bytes.length));
     Bytes().set(bytes,Number(buf));
-    const [clus,clusters]=Words(ex.FatWrite(BigInt(disk.virtualSize),p,name,buf,BigInt(bytes.length)),2);
-    return {clus,clusters};
+    ex.FatWrite(BigInt(disk.virtualSize),p,name,buf,BigInt(bytes.length));
   });
 }

@@ -7,7 +7,7 @@ import {compileHolyC} from "../../../src/compiler.js";
 export function DiskCompile() {
   return compileHolyC(readFileSync(HemuPath("Kernel/DiskHost.HC"),"latin1"),{
     filename:"DiskHost.HC",lenient:false,includeResolver:name=>name==="Disk"?
-      readFileSync(HemuPath("Kernel/Disk.HC"),"latin1"):null,exports:["DskInfo","DskOffset","DskTmp","DskTmpDel","FatLst","FatRead","FatWrite"]});
+      readFileSync(HemuPath("Kernel/Disk.HC"),"latin1"):null,exports:["DskInfo","DskOffset","DskTmp","DskRelease","FatRead","FatWrite"]});
 }
 
 export function DiskBuild(out) {
