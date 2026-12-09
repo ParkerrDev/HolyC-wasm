@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { createHash } from "node:crypto";
+import { availableParallelism } from "node:os";
 import { compileHolyC } from "../src/compiler.js";
 import { createHost } from "../src/runtime/host.js";
 import {createTaskHost} from "../src/runtime/tasks.js";
@@ -13,11 +14,14 @@ import {createTaskHost} from "../src/runtime/tasks.js";
 const DIR = new URL("./v503/", import.meta.url).pathname;
 
 if (!isMainThread) {
+  //Each worker compiles and runs one program, so programs check in parallel.
+  const r=compile(workerData.name);
+  if(r.compileError) {parentPort.postMessage({compileError:r.compileError});process.exit(0);}
+  parentPort.postMessage({started:true});
   let out = "";
-  const module=new WebAssembly.Module(workerData.bytes),imports=WebAssembly.Module.imports(module);
+  const module=new WebAssembly.Module(r.bytes),imports=WebAssembly.Module.imports(module);
   const tasks=imports.some(entry=>entry.name==='__task_require');
-  // LexExpression2Bin compiles against the program's compile, which stays here.
-  const jit=imports.some(entry=>entry.name.startsWith('__jit_'))?compile(workerData.name).jit:undefined;
+  const jit=imports.some(entry=>entry.name.startsWith('__jit_'))?r.jit:undefined;
   const host = (tasks?createTaskHost:createHost)({ ansi: false, onText: (s) => { out += s; },jit });
   const instance = new WebAssembly.Instance(module,{ env: host.env });
   host.attach(instance);
@@ -25,7 +29,7 @@ if (!isMainThread) {
     if(tasks) await host.run();else instance.exports.__main();
   } catch (e) { out += `[trap ${e.message}]\n`; }
   if(tasks) await host.dispose();
-  parentPort.postMessage(out);
+  parentPort.postMessage({out});
   process.exit(0);
 }
 
@@ -36,13 +40,17 @@ for (const name of want)
   if (!names.includes(name)) throw new Error("Unknown test: " + name);
 if (!names.length) throw new Error("No compiler tests found");
 
-// Runs the program in a worker, so one that never ends fails after 10 s.
-function run(bytes,name) {
+// Compiles and runs the program in a worker. One that never ends fails 10 s
+// after it starts running; compile time does not count.
+function run(name) {
   return new Promise((done) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: {bytes,name} });
-    const t = setTimeout(() => { w.terminate(); done("[timeout]\n"); }, 10000);
-    w.on("message", (out) => { clearTimeout(t); done(out); });
-    w.on("error", (e) => { clearTimeout(t); done(`[error ${e.message}]\n`); });
+    const w = new Worker(new URL(import.meta.url), { workerData: {name} });
+    let t;
+    w.on("message", (m) => {
+      if (m.started) { t = setTimeout(() => { w.terminate(); done({out:"[timeout]\n"}); }, 10000); return; }
+      clearTimeout(t); done(m);
+    });
+    w.on("error", (e) => { clearTimeout(t); done({error:e.message}); });
   });
 }
 
@@ -73,9 +81,10 @@ async function check(name) {
   }
   if (evidence.except || hash(readFileSync(DIR + name + ".out")) !== evidence.outputSha256)
     return "expected output changed since native oracle recording";
-  let r;
-  try { r = compile(name); } catch (e) { return `compile error: ${e.message}`; }
-  const got = await run(r.bytes,name);
+  const r = await run(name);
+  if (r.error) return `compile error: ${r.error}`;
+  if (r.compileError) return `compile error: ${r.compileError}`;
+  const got = r.out;
   const exp = readFileSync(DIR + name + ".out", "latin1");
   if (got === exp) return null;
   const g = got.split("\n"), x = exp.split("\n");
@@ -84,11 +93,17 @@ async function check(name) {
   return `line ${i + 1}: got ${JSON.stringify(g[i])}, V5.03 ${JSON.stringify(x[i])}`;
 }
 
+const jobs = Math.max(1, Math.min(+process.env.TEST_JOBS || availableParallelism() - 1, names.length));
+const results = new Array(names.length);
+let next = 0;
+await Promise.all(Array.from({length: jobs}, async () => {
+  while (next < names.length) { const i = next++; results[i] = await check(names[i]); }
+}));
 let failed = 0;
-for (const n of names) {
-  const why = await check(n);
+names.forEach((n, i) => {
+  const why = results[i];
   if (why) failed++;
   console.log(`${why ? "FAIL" : "ok  "} ${n}${why ? ": " + why : ""}`);
-}
+});
 console.log(`${names.length - failed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -54,11 +54,7 @@ its generated source, wrapper, QEMU capture source and complete native output.
 The native warnings remain in the saved output.
 
 `node tests/local-storage-oracle.mjs` repeats the original V5.03 comparison;
-`--record` refreshes evidence. Normal and `NOFOLD=1` address lowering pass the
-same expectations. Eight negative controls independently break narrow stores,
-spill width, equal-score ordering, try/catch exclusion, compound results,
-spilled casts unnamed-parameter membership or discarded-expression references; each changes observable native
-values. The original register/memory/product witness now has a strict equality
+`--record` refreshes evidence. The original register/memory/product witness now has a strict equality
 gate in `tests/integer-register.mjs`.
 
 ## Explicit remaining boundaries

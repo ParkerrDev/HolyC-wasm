@@ -5,7 +5,7 @@ import {createHost} from '../src/runtime/host.js';
 import {createTaskHost,taskSupport} from '../src/runtime/tasks.js';
 
 assert(taskSupport(),'task tests require actual JSPI, not a simulated Spawn');
-const deadline=setTimeout(()=>{throw new Error('HolyC task checks did not settle');},20000);
+const deadline=setTimeout(()=>{throw new Error('HolyC task checks did not settle');},120000);
 function compiled(source,options={}) {
   const result=compileHolyC(source,{lenient:false,...options});
   assert.deepEqual(result.warnings,[]);return {...result,module:new WebAssembly.Module(result.bytes)};

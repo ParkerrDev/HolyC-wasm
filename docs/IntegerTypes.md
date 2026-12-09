@@ -55,12 +55,9 @@ native recording can be repeated with `node tests/integer-promotion-oracle.mjs`.
 The fixtures distinguish packed memory loads from postfix bit casts, runtime
 values from constants, direct and nested arithmetic, static initialization,
 dimensions/defaults, constant-rewrite asymmetries, and integer chain value/branch
-contexts. Normal and NOFOLD address lowering are both checked; NOFOLD is not a
-switch disabling every native-style optimization.
+contexts.
 
-Four executable negative controls independently restore unsigned propagation,
-discard folded widths, forget earlier comparison flags, and drop carried chain
-classes. Each must disagree with the source-bound native output. The original
+The original
 SmallUnsignedPromotion witness now requires exact equality for both its direct
 and explicitly widened expressions. Existing PowerDivide and the full V5.03
 fixture suite remain gates for signed shift, masking and constant behavior.

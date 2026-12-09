@@ -398,9 +398,7 @@ restores that save under the current host. Native UD2 on AP1 verifies the
 retained error, page-style BSP pause, frozen state/frames and held AP barrier.
 The old module intentionally has no CpuFault export and contains the former
 first-fault recovery behavior. Its compiler/source refs, hash and IPI address
-are recorded alongside it. `LegacyEngine.mjs ENGINE_REF COMPILER_REF` rebuilds
-that fixture explicitly using the matching compiler checkout; normal tests
-consume the pinned bytes and never regenerate their reference.
+are recorded alongside it; normal tests consume the pinned bytes.
 
 ## Settings and keyboard
 
@@ -489,18 +487,7 @@ selects the matching host allocator before executing the embedded engine;
 legacy sessions retain ABI0 on subsequent saves. Unknown ABIs fail explicitly.
 Stock RAM images always initialize a fresh current allocator.
 
-To check compatibility with an actual older compiled engine, generate a private
-fixture while `holyc-wasm` points at the old compiler/runtime, then restore it
-after switching to the current pinned build:
-
-```
-node holyc-wasm/Apps/HEMU/Kernel/Test/SnapshotLegacy.test.mjs save /path/legacy.hemu
-sh Misc/Build.sh
-node holyc-wasm/Apps/HEMU/Kernel/Test/SnapshotLegacy.test.mjs restore /path/legacy.hemu
-```
-
-The two stages retain the saved pixel hash/palette beside the fixture and
-check native disk readback, resume and resave. The normal full suite covers
+The normal full suite covers
 new one- and four-core snapshots. Large generated machine images are not
 checked into source control.
 

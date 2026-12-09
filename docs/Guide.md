@@ -68,20 +68,17 @@ compiler's host ABI and are not a standalone native TempleOS runtime.
 
 ```sh
 npm test                 # Compare WASM behavior with recorded V5.03 results.
-npm run test:intrinsics   # Emitter, atomic memory operations and import linking.
+npm run test:intrinsics   # Atomic memory operations and import linking.
 npm run test:document     # Full DolDoc input, sprite integrity and CP437 transport.
 npm run test:strict       # Unsupported assembly and unresolved callable symbols.
 npm run test:callback     # Imported callbacks and null pointer traps.
 npm run test:varargs      # Variadic ABI, nested calls and exception cleanup.
-npm run test:format       # Native formatting ownership and unavailable OS formats.
 npm run test:console      # Shared Print path, terminal presentation and repeated output.
 npm run test:keydev       # Scoped KeyDev/raw output, native ScrollLock, faults and ownership.
 npm run test:hash         # Native hash lookup, deletion ownership and task lifetimes.
-npm run test:composites   # Text/mesh allocation failures, callbacks and recovery.
 npm run test:exception    # Cross-call unwinding and repeated stack cleanup.
 npm run test:oracle       # Boot V5.03 in QEMU and recheck the native results.
 npm run test:float-scale  # Reproduce the native Pow10I64 table in QEMU.
-npm run test:clock-browser # Sampled TSC progress, fallback and worker lifetime.
 ```
 
 The fixtures in `tests/v503/` cover postfix casts, goto, operator precedence,
@@ -414,8 +411,7 @@ allocation throws. The operations are uninterrupted in the cooperative
 single-core backend; they are not a general cross-worker synchronization API.
 `Fifo` compares 45,056 paired operation sequences against V5.03, including wrap,
 full/empty and non-power-of-two masks. `FifoFocus` checks native keyboard queue
-retention/delivery, and `test:fifo` fails each constructor allocation and verifies
-lazy keyboard ownership, reset and cleanup.
+retention/delivery.
 
 Native palette Get/Set functions reproduce six-bit VGA DAC quantization and
 wrapped 256-entry addressing; PaletteSetStd restores the standard sixteen.
@@ -544,8 +540,7 @@ adapters are gone.
 `Tasks` and `TaskExcept` compare original QEMU behavior. `test:tasks` also checks
 ten same-instance runs, refusal before side effects, cross-task ownership,
 failed Spawn cleanup, stack bounds, full scan values and nested cancellation.
-`test:tasks-browser` runs the native fixtures under actual Chromium JSPI and
-real browser key events. `src/runtime/keyboard.js` supplies `KEY`, `KeyBytes`
+`src/runtime/keyboard.js` supplies `KEY`, `KeyBytes`
 and `KeyInput` for set-1 packets, physical/touch ownership, text chords and
 release-all; UI focus routing remains with each host. `test:tasks` also checks
 settings restoration, nested song/animation lifetimes, frame presentation and
@@ -641,13 +636,8 @@ publishes direct screen-bitmap writes. Older compiled modules can still use the
 retained legacy host drawing imports. The allocator ABI remains 1.
 
 `npm run test:graphics` checks 1,000 context lifetimes, 100 repeated flood fills,
-offscreen isolation and immediate bitmap/display agreement. With a TempleOS-Web checkout and its Playwright
-dependency installed, `TEMPLEOS_WEB=/path/to/TempleOS-Web npm run
-test:browser-games` launches HolyCraft, Babel, Volley and Snake in Chromium with
-this checkout's compiler/runtime, checks advancing rendered frames, and saves
-screenshots in `tests/.oracle/browser-games/`. Keyboard events are sent, but a
-changing animation does not prove they were accepted. This checks rendering
-and liveness; behavioral input and complete gameplay need separate tests.
+offscreen isolation and immediate bitmap/display agreement. The games themselves are checked in TempleOS-Web's browser
+suite.
 
 
 Runtime linkage checks every function body before removing unreachable code.
@@ -817,8 +807,7 @@ use it. Without the prelude, printing requires an explicit Print declaration.
 
 `Format` compares 220 output records with original QEMU, using identical F64
 input bits, including 64 random large values. `Text` compares 64 formatted
-bitmap/extent records. `test:format` fails each of 20 internal allocations and
-checks recovery, zero leaks and explicit OS-format errors.
+bitmap/extent records.
 `tests/probes/FloatIntermediate.HC` retains a known separate arithmetic gap:
 V5.03 keeps some x87 intermediates wider than F64; general F64 expression
 evaluation still narrows intermediate results in WASM. Five of its 64 `(Rand-0.5)*1e12` results differ by one ULP before
@@ -847,8 +836,7 @@ Markers are sets of bytes, removal consumes the native first/last segment,
 and tab expansion counts columns through newlines as V5.03 does. `PathString`
 compares 48 separator combinations, 12,288 flag/scaling transformations, 257
 long tab/newline strings and 390 indentation cases against original QEMU.
-`test:path-string` fails every temporary allocation and verifies cleanup,
-unchanged source bytes and successful retry. These are string operations;
+These are string operations;
 filesystem existence and directory context remain separate requirements.
 The bit-field API, like its native assembly counterpart, reads an unaligned U64;
 callers must provide that accessible storage even for smaller requested fields.
@@ -869,11 +857,8 @@ context state. SpriteDocument exercises the embedded Rocket bitmap asset in
 storage; they are not bounded decoders for untrusted uploads. Unknown element
 types throw Graphics instead of allowing a non-advancing walk.
 
-`test:sprite` fails 52 allocation positions and exercises nested transform and
-lighting exceptions, spline cancellation/throws, aliases and retries. Context
-creation and transformed curves release their allocations on errors; sprite
-wrappers restore the caller's drawing state after a failed draw. These cleanup
-corrections improve failure behavior relative to the original native routines.
+Context creation and transformed curves release their allocations on errors;
+sprite wrappers restore the caller's drawing state after a failed draw.
 
 Direct conversion of an F64-by-F64 product to an integer now preserves x87's
 64-bit significand rounding before truncation. The helper is pure HolyC over
