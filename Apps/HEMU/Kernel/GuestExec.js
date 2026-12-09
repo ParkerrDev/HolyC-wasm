@@ -18,7 +18,7 @@
 // Usage: const gx = createGuestExec({ inst, gBase, onEvent }); after the desktop settles: gx.probe();
 // then per emulated frame (between __main calls): gx.tick(); requests: gx.exec / include / launch /
 // writeFile / mkdir return an id; events arrive through onEvent({ id, op, state, ... }).
-const HEMU_CALLS=["GuestCallPost","GuestCallTry","GuestCallRes","GuestCallAck","GuestInfo",
+const HEMU_CALLS=["GuestCallPost","GuestCallTry","GuestCallAck","GuestInfo",
   "GuestFun","GuestArgCnt","GuestVar","GuestMember"];
 const TASK_SIG=0x536B7354;	//'TskS', CTask.task_signature
 //Flag bits from V5.03 Kernel/KernelA.HH.
@@ -256,7 +256,9 @@ export function createGuestExec(opts) {
     const c = inflight; inflight = null;
     if (st < 0) c.reject(new Error(st === -1 ? "guest call slot busy" : "bad guest call arguments"));
     else {
-      const res = BigInt.asUintN(64, ex.GuestCallRes()), err = Number(ex.GuestInfo(11n)), steps = Number(ex.GuestInfo(12n)); ex.GuestCallAck();
+      //Older saved engines read the result apart; current GuestCallAck returns it.
+      const err = Number(ex.GuestInfo(11n)), steps = Number(ex.GuestInfo(12n)), old = ex.GuestCallRes?.(), res = BigInt.asUintN(64, old ?? ex.GuestCallAck());
+      if (old !== undefined) ex.GuestCallAck();
       stats.calls++; stats.steps += steps;
       if (st === 3) c.resolve(res); else c.reject(new Error(err === 1 ? "guest call exceeded its step budget (interrupted state restored)" : "guest call faulted (interrupted state restored)"));
     }

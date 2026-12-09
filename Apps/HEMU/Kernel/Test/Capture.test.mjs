@@ -4,7 +4,7 @@ import {createHemuHost} from "../Host.js";
 import {FONT} from "../../../../src/runtime/font.js";
 import {FrameTop,FrameFps} from "../FrameText.js";
 
-const r=compileHemu({exports:["InitMem","CaptureBuf","Present","RamBase"]});
+const r=compileHemu({exports:["InitMem","CaptureBuf","Present"]});
 assert.deepEqual(r.warnings,[]);
 let locked=false,allow=false,locks=0,unlocks=0;
 const frames=[],host=createHemuHost({
@@ -17,7 +17,7 @@ const {instance}=await WebAssembly.instantiate(r.bytes,{env:host.env}),
 host.attach(instance);
 ex.__rt_init();
 ex.InitMem(400000n);
-const buf=new Uint8Array(ex.memory.buffer,Number(ex.RamBase())+1024,307200);
+const buf=new Uint8Array(ex.memory.buffer,Number(ex.GuestInfo(18n))+1024,307200);
 buf.fill(7);
 ex.Present();
 assert.equal(frames.length,0,"startup cannot expose uncompleted pixels");

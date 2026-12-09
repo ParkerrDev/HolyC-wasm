@@ -23,7 +23,7 @@ U64 MulDivProbe(I64 n)
 assert.deepEqual(c.warnings,[]);
 const host=createHemuHost(),{instance}=await WebAssembly.instantiate(c.bytes,{env:host.env}),ex=instance.exports;
 host.attach(instance);ex.__rt_init();ex.InitMem(65536n);
-const base=Number(ex.RamBase()),bytes=new Uint8Array(ex.memory.buffer),view=new DataView(bytes.buffer),
+const base=Number(ex.GuestInfo(18n)),bytes=new Uint8Array(ex.memory.buffer),view=new DataView(bytes.buffer),
   addr=Array.from({length:3},(_,i)=>Number(ex.MulDivProbe(BigInt(i)))),
   Get=at=>view.getBigUint64(at,true),groups=new Map();
 jit.jitState(addr[0],addr[1],addr[2],base,ex.memory,ex.RdMem,ex.WrMem);

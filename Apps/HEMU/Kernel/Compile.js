@@ -11,12 +11,13 @@ export const HEMU_SRC = process.env.HEMU_SRC ? resolve(process.env.HEMU_SRC) : h
 export const JIT_EXPORTS = ["RdMem", "WrMem", "Step", "RenderTry"];
 //What Kernel/GuestExec.js and the workers call: injected guest calls, the
 //guest's names (Sym.HC), and an application core's attach and run.
-export const GUEST_EXPORTS = ["CpuFault", "WinSurfaceActive", "GuestCallPost", "GuestCallTry", "GuestCallState", "GuestCallRes", "GuestCallAck", "GuestInfo",
-  "GuestFun", "GuestArgCnt", "GuestCacheDrop", "GuestVar", "GuestMember", "RamBase", "CoreAttach", "KbdRptSet", "WinRateSet", "RenderFastSet", "SnapshotResume", "TscRead"];
+export const GUEST_EXPORTS = ["CpuFault", "WinSurfaceActive", "GuestCallPost", "GuestCallTry", "GuestCallAck", "GuestInfo",
+  "GuestFun", "GuestArgCnt", "GuestCacheDrop", "GuestVar", "GuestMember", "CoreAttach", "KbdRptSet", "WinRateSet", "RenderFastSet", "SnapshotResume", "TscRead"];
 export const HEMU_EXPORTS = [...JIT_EXPORTS, ...GUEST_EXPORTS];
 
 export function hemuFile(name) { return readFileSync(resolve(HEMU_SRC,extname(name)?name:name+".HC"), "latin1"); }
-export function hemuIncludeResolver(p) { try { return hemuFile(p); } catch { return null; } }
+//The SMP engine takes the 4-core capture where Snapshot.HC includes "SnapRegs".
+export function hemuIncludeResolver(p,smp=false) { try { return hemuFile(smp&&p==="SnapRegs"?"SnapRegsSmp":p); } catch { return null; } }
 
 // compileHemu({ smp, exports, extraSource, defines, source, filename }) -> the compileHolyC result.
 //   smp:true     shared (imported) memory + the multi-core snapshot regs + RunCore (the SMP engine);
@@ -26,12 +27,12 @@ export function hemuIncludeResolver(p) { try { return hemuFile(p); } catch { ret
 //   source       compile this text instead of reading filename from HEMU_SRC (includes still resolve there)
 export function compileHemu({ smp = false, sharedMemory = smp, stock = false, exports = [], extraSource = "", defines = {}, source, filename = "Snapshot.HC" } = {}) {
   const src = (source ?? hemuFile(filename)) + extraSource;
-  const cpuDefines=smp?{SMP_SNAP:"1"}:stock && !sharedMemory?{MyCore:"0"}:{};
+  const cpuDefines=stock && !sharedMemory?{MyCore:"0"}:{};
   const result=compileHolyC(src, {
     filename, lenient: false,
     sharedMemory, defines:{...cpuDefines,...defines},
     exports: [...new Set([...JIT_EXPORTS, ...(smp ? ["RunCore","CoreRelease"] : []), ...GUEST_EXPORTS, ...exports])],
-    includeResolver: hemuIncludeResolver,
+    includeResolver: p=>hemuIncludeResolver(p,smp),
   });
   const path=resolve(HEMU_SRC,"../stock.json");
   if(filename==="Snapshot.HC"&&existsSync(path)) {

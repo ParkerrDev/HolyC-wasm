@@ -38,7 +38,7 @@ export function jitImports(getExports)
   return {
     __jit_state(reg,flags,pc) {
       const ex=getExports();
-      jitState(reg,flags,pc,ex.RamBase(),ex.memory,ex.RdMem,ex.WrMem);
+      jitState(reg,flags,pc,ex.RamBase?.()??ex.GuestInfo(18n),ex.memory,ex.RdMem,ex.WrMem);
       return 1n;
     },
     __jit_compile:pc=>BigInt(jitCompile(Number(pc))),

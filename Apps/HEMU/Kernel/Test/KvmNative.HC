@@ -27,10 +27,10 @@ I64 GuestMember(U8 *,U8 *member)
   return 24;
 }
 
-U64 GuestVarMember(U8 *,U8 *,U8 *name)
-{
-  if (!StrCmp(name,"let_to_drv")) return 512;
-  return 0;
+Bool GuestMembersGet(U8 *,U8 *,I64 *_res,U8 *,Bool)
+{//Only blkdev.let_to_drv is asked for.
+  *_res=512;
+  return TRUE;
 }
 
 U0 KvmReset() {kvm_resets++;}

@@ -19,7 +19,7 @@ U64 CpuInitProbe(I64 core,I64 field)
   return 0;
 }
 `;
- const compiled=compileHemu({smp,stock:true,extraSource,exports:['HemuInit','CpuInitProbe','GuestU64','GuestU32','GuestCallRet']});
+ const compiled=compileHemu({smp,stock:true,extraSource,exports:['HemuInit','CpuInitProbe','GuestU64','GuestU32']});
  assert.deepEqual(compiled.warnings,[]);
  const imports=WebAssembly.Module.imports(new WebAssembly.Module(compiled.bytes)).map(i=>i.name);
  for(const name of ["__task_require","__jit_exe","__gr_plot"])
@@ -34,7 +34,7 @@ U64 CpuInitProbe(I64 core,I64 field)
  ({instance:inst}=await WebAssembly.instantiate(compiled.bytes,{env:host.env}));host.attach(inst);
  const ex=inst.exports;ex.__rt_init();ex.HemuInit();
  const bytes=new Uint8Array(ex.memory.buffer),view=new DataView(ex.memory.buffer);
- //Both word sizes and a five-byte CALL can end on the final RAM byte.
+ //Both word sizes can end on the final RAM byte.
  const end=ex.GuestInfo(0n),last=base+Number(end)-8,tail=bytes.slice(last,last+8);
  try {
    view.setBigUint64(last,0x0123456789ABCDEFn,true);
@@ -42,9 +42,6 @@ U64 CpuInitProbe(I64 core,I64 field)
    assert.equal(ex.GuestU32(end-4n),0x01234567n);
    for(const addr of [end-3n,end,-1n]) assert.equal(ex.GuestU32(addr),0n);
    for(const addr of [end-7n,end,-1n]) assert.equal(ex.GuestU64(addr),0n);
-   bytes[last+3]=0xE8;view.setInt32(last+4,-9,true);
-   assert.equal(ex.GuestCallRet(end-5n,end-9n,64n),end);
-   assert.equal(ex.GuestCallRet(-1n,1n,64n),0n);
  } finally {bytes.set(tail,last);}
  const word=a=>view.getUint16(base+a,true),qword=a=>Number(view.getBigUint64(base+a,true));
  const str=a=>{let s='';for(let i=0;i<64&&bytes[base+a+i];i++)s+=String.fromCharCode(bytes[base+a+i]);return s;};

@@ -67,7 +67,7 @@ U64 SplitAddr(I64 n)
     host.env[name]=(...args)=>{if(executing)callbacks.push(name);return fn(...args);};
   const {instance}=await WebAssembly.instantiate(c.bytes,{env:host.env}),ex=(bus?bus.Guard(instance):instance).exports;
   host.attach(instance);ex.__rt_init();ex.InitMem(65536n);
-  const base=Number(ex.RamBase()),mem=new Uint8Array(ex.memory.buffer),dv=new DataView(mem.buffer),
+  const base=Number(ex.GuestInfo(18n)),mem=new Uint8Array(ex.memory.buffer),dv=new DataView(mem.buffer),
     at=Array.from({length:7},(_,i)=>Number(ex.SplitAddr(BigInt(i)))),
     Get=a=>dv.getBigUint64(a,true),Put=(a,v)=>dv.setBigUint64(a,BigInt.asUintN(64,v),true),
     State=()=>({regs:mem.slice(at[0],at[0]+128),flags:Get(at[1]),rip:Get(at[2]),halted:Get(at[3])});

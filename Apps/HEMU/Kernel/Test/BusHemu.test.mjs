@@ -30,7 +30,7 @@ if(!isMainThread) {
       if(m.kind==="init") {ex.__rt_init();ex.InitMem(65536n);}
       else if(m.kind==="reset")ex.BusPrep();
       else if(m.kind==="prepare") {
-        base=Number(ex.RamBase());
+        base=Number(ex.GuestInfo(18n));
         gx=createGuestExec({inst,gBase:base,access:bus.Access});
         unsafeGx=createGuestExec({inst:raw,gBase:base});
         jit.jitReset();
@@ -56,7 +56,8 @@ if(!isMainThread) {
   parentPort.postMessage({kind:"ready"});
 } else {
   const {compileHemu,hemuFile}=await import("../Compile.js");
-  const Expand=name=>hemuFile(name).replace(/^#include\s+"([^"]+)".*$/gm,(_,child)=>Expand(child));
+  const Expand=name=>hemuFile(name).replace(/^#include\s+"([^"]+)".*$/gm,
+    (_,child)=>Expand(child==="SnapRegs"?"SnapRegsSmp":child));
   {
     let source=Expand("Snapshot.HC");
     const marker="if (!atomic || split) old=RdRM(size)&mask;",

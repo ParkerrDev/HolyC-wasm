@@ -505,7 +505,7 @@ async function boot({ gz, wasmUrl, wasmBytes, manifest, fixedB, diskBytes, smp, 
     await diskStore?.Attach(disk,!!restoredDisk);
     const m=saved.meta;
     gBase=m.base;host.state.heapPtr=m.heapPtr;inst.exports.__sp.value=BigInt(m.sp);
-    if (Number(inst.exports.RamBase())!==gBase) throw new Error("Snapshot RAM base does not match its engine");
+    if (Number(inst.exports.RamBase?.()??inst.exports.GuestInfo(18n))!==gBase) throw new Error("Snapshot RAM base does not match its engine");
     paused=m.paused;refreshRate=m.rate;actualRate=m.actualRate;repeatKeys=m.repeat;
     curBudget=m.budget;keyq.Restore(m.keyboard);guestInput.restore(m.pointer);
     loaded=true;inst.exports.SnapshotResume();

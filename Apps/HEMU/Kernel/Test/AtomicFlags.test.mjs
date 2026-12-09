@@ -25,7 +25,7 @@ U64 AtomProbe(I64 n)
 assert.deepEqual(compiled.warnings,[]);
 const host=createHemuHost(),{instance}=await WebAssembly.instantiate(compiled.bytes,{env:host.env}),ex=instance.exports;
 host.attach(instance);ex.__rt_init();ex.InitMem(65536n);
-const base=Number(ex.RamBase()),mem=new Uint8Array(ex.memory.buffer),Probe=n=>BigInt.asUintN(64,ex.AtomProbe(BigInt(n)));
+const base=Number(ex.GuestInfo(18n)),mem=new Uint8Array(ex.memory.buffer),Probe=n=>BigInt.asUintN(64,ex.AtomProbe(BigInt(n)));
 jit.jitState(Probe(6),Probe(7),Probe(8),base,ex.memory,ex.RdMem,ex.WrMem);
 let checks=0,compiledCount=0,unaligned=0;
 //XADD and CMPXCHG (ops 12 and 13) are #UD in HEMU: V5.03 never emits them.

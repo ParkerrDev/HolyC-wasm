@@ -76,7 +76,7 @@ U0 DskNative()
   "%X %X %X\n",info[0],info[1],info[2];
   for (i=0;i<2048;i+=256)
     "%X\n",DskOffset(i,info[1],info[2]);
-  DskTmpDel;
+  DskRelease;
   MemSet(dsk_raw,0,sizeof(dsk_raw));
   *(dsk_raw+11)(U16 *)=512;dsk_raw[13]=1;
   *(dsk_raw+14)(U16 *)=1;dsk_raw[16]=1;
@@ -91,13 +91,12 @@ U0 DskNative()
     MemSet(dsk_name,0,sizeof(dsk_name));
     for (j=0;name[j];j++) dsk_name[j]=name[j];
     dsk_name[0]='A'+i;
-    info=FatWrite(sizeof(dsk_raw),dsk_path,dsk_name,data,i*77);
-    "%X %X\n",info[0],info[1];DskTmpDel;
-    FatRead(sizeof(dsk_raw),dsk_path,dsk_name);DskTmpDel;
+    FatWrite(sizeof(dsk_raw),dsk_path,dsk_name,data,i*77);DskRelease;
+    FatRead(sizeof(dsk_raw),dsk_path,dsk_name);DskRelease;
   }
-  FatLst(sizeof(dsk_raw),dsk_path);DskTmpDel;
-  FatWrite(sizeof(dsk_raw),dsk_path,dsk_name,data,0);DskTmpDel;
-  FatRead(sizeof(dsk_raw),dsk_path,dsk_name);DskTmpDel;
+  FatRead(sizeof(dsk_raw),dsk_path);DskRelease;
+  FatWrite(sizeof(dsk_raw),dsk_path,dsk_name,data,0);DskRelease;
+  FatRead(sizeof(dsk_raw),dsk_path,dsk_name);DskRelease;
   DskResult(dsk_raw,sizeof(dsk_raw));
 }
 DskNative;
